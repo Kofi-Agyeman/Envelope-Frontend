@@ -22,7 +22,7 @@ export function MoneySafetyNote({ compact }: Props) {
     <View style={[styles.row, compact && styles.rowCompact]}>
       <Icon name="shield" size={16} color={colors.success} strokeWidth={2} />
       <Text style={styles.text}>
-        Your money stays in your MTN MoMo wallet until the recipient claims it.
+        Your money stays in your Envelope wallet until the recipient claims it.
       </Text>
     </View>
   );

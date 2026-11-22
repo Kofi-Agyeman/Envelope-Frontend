@@ -150,6 +150,7 @@ export function ListRow({
   icon,
   iconColor,
   iconBackground,
+  leading,
   title,
   subtitle,
   value,
@@ -161,6 +162,7 @@ export function ListRow({
   icon?: IconName;
   iconColor?: string;
   iconBackground?: string;
+  leading?: React.ReactNode;
   title: string;
   subtitle?: string;
   value?: string;
@@ -173,14 +175,16 @@ export function ListRow({
   const styles = useThemedStyles(createStyles);
   const content = (
     <>
-      {icon ? (
-        <IconTile
-          icon={icon}
-          size={34}
-          color={iconColor ?? (destructive ? colors.error : colors.textSecondary)}
-          background={iconBackground ?? (destructive ? colors.errorMuted : colors.backgroundSecondary)}
-        />
-      ) : null}
+      {leading ?? (
+        icon ? (
+          <IconTile
+            icon={icon}
+            size={34}
+            color={iconColor ?? (destructive ? colors.error : colors.textSecondary)}
+            background={iconBackground ?? (destructive ? colors.errorMuted : colors.backgroundSecondary)}
+          />
+        ) : null
+      )}
       <View style={styles.flex}>
         <Text
           style={[styles.rowTitle, destructive && { color: colors.error }]}

@@ -1,5 +1,6 @@
 import { initialsFromName, isExpired, parseServerDate } from '@/utils/format';
 import { request } from './http';
+import { getEnvelopeTelco, saveEnvelopeTelco } from './telcoCache';
 import type {
   Account,
   ActivityEvent,
@@ -105,28 +106,26 @@ export async function getEnvelopes(token?: string | null): Promise<Envelope[]> {
     token,
   });
 
-  return history.map((item) => ({
-    // The link token is the only stable identifier the history exposes, so it
-    // doubles as the id. The detail screen matches on id *or* code, and the
-    // token also keeps `shareUrl` derivable if the field is ever dropped.
-    id: item.envelope_code,
-    // The backend returns the full 43-char token; the short code shown in the
-    // UI is derived from it here.
-    code: displayCode(item.envelope_code),
-    amount: toAmount(item.amount),
-    currency: 'GHS',
-    // `expiry_at` from this endpoint is the only authority on how long the link
-    // stays valid, so it also settles the status: a link that has passed its
-    // expiry is expired no matter what the stored transaction state still says.
-    status: mapStatus(item.transaction_state, item.expiry_at),
-    shareUrl: item.shareUrl,
-    createdAt: item.created_at,
-    expiresAt: normaliseExpiry(item.expiry_at),
-    recipientPhone: null,
-    recipientName: null,
-    claimedAt: null,
-    completedAt: null,
-  }));
+  return await Promise.all(
+    history.map(async (item) => {
+      const telco = (item.telco ?? (await getEnvelopeTelco(item.envelope_code))) as TelcoSupport | null;
+      return {
+        id: item.envelope_code,
+        code: displayCode(item.envelope_code),
+        amount: toAmount(item.amount),
+        currency: 'GHS',
+        status: mapStatus(item.transaction_state, item.expiry_at),
+        shareUrl: item.shareUrl,
+        createdAt: item.created_at,
+        expiresAt: normaliseExpiry(item.expiry_at),
+        recipientPhone: null,
+        recipientName: null,
+        claimedAt: null,
+        completedAt: null,
+        telco: telco ?? null,
+      };
+    }),
+  );
 }
 
 export async function getEnvelope(
@@ -281,12 +280,21 @@ export async function createEnvelope(
     // `/payments/send` does not return an expiry, so none is guessed here. The
     // real window is read from `expiry_at` in the envelope history.
     expiresAt: null,
+    // The telco the envelope was created with, carried from the creation form.
+    telco: payload.telco ?? null,
   };
 
   const expiry = await fetchServerExpiry(envelope.id, token);
   if (expiry) {
     envelope.expiresAt = expiry;
     envelope.status = mapStatus(envelope.status, expiry);
+  }
+
+  // Persist the telco so the detail screen can show it even when the
+  // history endpoint does not return it. Keyed by the full link token so it
+  // matches the lookup key used in getEnvelopes.
+  if (envelope.id && payload.telco) {
+    void saveEnvelopeTelco(envelope.id, payload.telco);
   }
 
   return envelope;

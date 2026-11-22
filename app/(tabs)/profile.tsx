@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import { Alert, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, Image } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeIn } from 'react-native-reanimated';
@@ -24,7 +24,17 @@ import { maskPhone } from '@/utils/format';
 import { haptics } from '@/utils/haptics';
 import { useAuth } from '@/store/auth';
 import { useData } from '@/store/data';
-import type { UserPreferences, AddNumPayload } from '@/types';
+import type { UserPreferences } from '@/types';
+
+import mtnLogo from '@/assets/telcos/mtn.png';
+import telecelLogo from '@/assets/telcos/telecel.png';
+import atLogo from '@/assets/telcos/at.png';
+
+const TELCO_LOGOS: Record<TelcoSupport, number> = {
+  MTN: mtnLogo,
+  Telecel: telecelLogo,
+  AT: atLogo,
+};
 
 const THEME_OPTIONS: { value: ThemeMode; label: string; icon: IconName }[] = [
   { value: 'light', label: 'Light', icon: 'sun' },
@@ -35,12 +45,6 @@ const THEME_OPTIONS: { value: ThemeMode; label: string; icon: IconName }[] = [
 type PrefRow = { icon: IconName; label: string; subtitle: string; pref: keyof UserPreferences };
 
 const SECURITY_ROWS: PrefRow[] = [
-  {
-    icon: 'fingerprint',
-    label: 'Biometric sign-in',
-    subtitle: 'Use Face ID or fingerprint',
-    pref: 'biometricsEnabled',
-  },
   {
     icon: 'eyeOff',
     label: 'Hide balance',
@@ -64,10 +68,10 @@ const PREFERENCE_ROWS: PrefRow[] = [
   },
 ];
 
-const TELCO_OPTIONS: { value: TelcoSupport; label: string; color: string }[] = [
-  { value: 'MTN', label: 'MTN Mobile Money', color: TELCO_COLORS.MTN.primary },
-  { value: 'Telecel', label: 'Telecel Cash', color: TELCO_COLORS.Telecel.primary },
-  { value: 'AT', label: 'AirtelTigo Money', color: TELCO_COLORS.AT.primary },
+const TELCO_OPTIONS: { value: TelcoSupport; label: string }[] = [
+  { value: 'MTN', label: 'MTN Mobile Money' },
+  { value: 'Telecel', label: 'Telecel Cash' },
+  { value: 'AT', label: 'AirtelTigo Money' },
 ];
 
 export default function ProfileScreen() {
@@ -75,14 +79,8 @@ export default function ProfileScreen() {
   const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { profile, preferences, setPreference, signOut, selectedTelco, setSelectedTelco, addNumber } = useAuth();
+  const { profile, preferences, setPreference, signOut, selectedTelco, setSelectedTelco, biometricAvailable, biometricEnrolled, biometricSignInEnabled, toggleBiometrics } = useAuth();
   const { envelopes } = useData();
-
-  const [showAddNumberModal, setShowAddNumberModal] = useState(false);
-  const [newPhoneNumber, setNewPhoneNumber] = useState('');
-  const [selectedNewTelco, setSelectedNewTelco] = useState<TelcoSupport>('MTN');
-  const [addingNumber, setAddingNumber] = useState(false);
-  const [addError, setAddError] = useState<string | null>(null);
 
   const handleSignOut = useCallback(() => {
     haptics.medium();
@@ -142,81 +140,37 @@ export default function ProfileScreen() {
     return !!getPhoneForTelco(telco);
   };
 
-  const handleAddNumber = useCallback(async () => {
-    if (!newPhoneNumber.trim() || addingNumber) return;
-    setAddingNumber(true);
-    setAddError(null);
-    try {
-      await addNumber({ phone_number: newPhoneNumber.trim(), telco_support: selectedNewTelco });
-      haptics.success();
-      setShowAddNumberModal(false);
-      setNewPhoneNumber('');
-    } catch (e) {
-      haptics.error();
-      setAddError(e instanceof Error ? e.message : 'Failed to add number. Please try again.');
-    } finally {
-      setAddingNumber(false);
-    }
-  }, [newPhoneNumber, selectedNewTelco, addNumber, addingNumber]);
-
   const handleTelcoSelect = useCallback((telco: TelcoSupport) => {
     haptics.light();
     setSelectedTelco(telco);
   }, [setSelectedTelco]);
 
-  const getTelcoColor = (telco: TelcoSupport) => TELCO_COLORS[telco].primary;
-  const getTelcoOnColor = (telco: TelcoSupport) => TELCO_COLORS[telco].onPrimary;
-  const getTelcoMuted = (telco: TelcoSupport) => TELCO_COLORS[telco].primaryMuted;
-
-  const renderTelcoCard = (telco: TelcoSupport) => {
+  const renderTelcoRow = (telco: TelcoSupport) => {
     const phone = getPhoneForTelco(telco);
     const isActive = isTelcoActive(telco);
     const isSelected = selectedTelco === telco;
-    const telcoColor = getTelcoColor(telco);
-    const telcoOnColor = getTelcoOnColor(telco);
-    const telcoMuted = getTelcoMuted(telco);
+    const telcoColor = TELCO_COLORS[telco].primary;
+    const option = TELCO_OPTIONS.find((o) => o.value === telco)!;
 
     return (
-      <View key={telco} style={[styles.telcoCard, { borderColor: isSelected ? telcoColor : colors.border }]}>
-        <Pressable
-          onPress={() => handleTelcoSelect(telco)}
-          style={styles.telcoCardContent}
-          android_ripple={{ color: telcoMuted }}
-        >
-          <View style={[{ backgroundColor: isSelected ? telcoColor : telcoMuted }, styles.telcoBadge]}>
-            <Text style={[{ color: isSelected ? telcoOnColor : telcoColor }, styles.telcoBadgeText]}>
-              {telco}
-            </Text>
+      <ListRow
+        key={telco}
+        leading={
+          <View style={[styles.telcoLogoWrap, { backgroundColor: isSelected ? telcoColor : TELCO_COLORS[telco].primaryMuted }]}>
+            <Image source={TELCO_LOGOS[telco]} style={styles.telcoLogo} />
           </View>
-          <View style={styles.telcoInfo}>
-            <Text style={styles.telcoName}>{TELCO_OPTIONS.find(o => o.value === telco)?.label}</Text>
-            <Text style={[
-              styles.telcoNumber,
-              { color: isActive ? colors.text : colors.textMuted }
-            ]}>
-              {isActive ? maskPhone(phone!) : 'Not linked'}
-            </Text>
-          </View>
-          {isActive && isSelected && (
-            <View style={[{ backgroundColor: telcoColor }, styles.activeIndicator]}>
-              <Text style={styles.activeText}>Active</Text>
-            </View>
-          )}
-        </Pressable>
-        {!isActive && (
-          <PrimaryButton
-            label={`Add ${telco} number`}
-            variant="ghost"
-            size="md"
-            onPress={() => {
-              setSelectedNewTelco(telco);
-              setShowAddNumberModal(true);
-            }}
-            style={styles.addButton}
-            icon={<Icon name="plus" size={16} color={telcoColor} />}
-          />
-        )}
-      </View>
+        }
+        title={option.label}
+        subtitle={isActive ? maskPhone(phone!) : 'Not linked'}
+        trailing={
+          isSelected
+            ? <View style={styles.selectedBadge}><Text style={styles.selectedText}>Active</Text></View>
+            : isActive
+              ? <Pressable onPress={() => handleTelcoSelect(telco)} style={styles.selectButton}><Text style={styles.selectText}>Select</Text></Pressable>
+              : <Pressable onPress={() => void router.push(`/add-number/${telco}`)} style={styles.addButtonRow}><Text style={styles.addText}>Add number</Text></Pressable>
+        }
+        onPress={isActive ? () => handleTelcoSelect(telco) : undefined}
+      />
     );
   };
 
@@ -275,9 +229,9 @@ export default function ProfileScreen() {
 
       <View style={styles.section}>
         <GroupLabel>Phone Numbers</GroupLabel>
-        <View style={styles.telcoCards}>
-          {TELCO_OPTIONS.map((opt) => renderTelcoCard(opt.value))}
-        </View>
+        <ListGroup>
+          {TELCO_OPTIONS.map((opt) => renderTelcoRow(opt.value))}
+        </ListGroup>
       </View>
 
       <View style={styles.section}>
@@ -304,9 +258,45 @@ export default function ProfileScreen() {
 
       <View style={styles.section}>
         <GroupLabel>Security & privacy</GroupLabel>
-        <ListGroup>{SECURITY_ROWS.map(renderSwitch)}</ListGroup>
+        <ListGroup>
+          {SECURITY_ROWS.map(renderSwitch)}
+          <ListRow
+            icon="fingerprint"
+            title="Biometric sign-in"
+            subtitle={
+              !biometricAvailable
+                ? 'Not available on this device'
+                : !biometricEnrolled
+                  ? 'No biometrics enrolled'
+                  : biometricSignInEnabled
+                    ? 'Face ID / fingerprint enabled'
+                    : 'Tap to enable'
+            }
+            trailing={
+              <Switch
+                value={biometricSignInEnabled}
+                onValueChange={async (value) => {
+                  try {
+                    await toggleBiometrics(value);
+                    haptics.light();
+                  } catch (e) {
+                    haptics.error();
+                    void Alert.alert(
+                      'Biometrics',
+                      e instanceof Error ? e.message : 'Failed to change biometric setting.',
+                      [{ text: 'OK', style: 'cancel' }],
+                    );
+                  }
+                }}
+                trackColor={{ false: colors.borderStrong, true: colors.success }}
+                thumbColor="#FFFFFF"
+                ios_backgroundColor={colors.borderStrong}
+                accessibilityLabel="Biometric sign-in"
+              />
+            }
+          />
+        </ListGroup>
       </View>
-
       <View style={styles.section}>
         <GroupLabel>Preferences</GroupLabel>
         <ListGroup>
@@ -337,23 +327,6 @@ export default function ProfileScreen() {
       </View>
 
       <Text style={styles.version}>Envelope · v1.0.0</Text>
-
-      {showAddNumberModal && (
-        <AddNumberModal
-          visible={showAddNumberModal}
-          onClose={() => {
-            setShowAddNumberModal(false);
-            setAddError(null);
-          }}
-          onSubmit={handleAddNumber}
-          phoneNumber={newPhoneNumber}
-          onPhoneChange={setNewPhoneNumber}
-          selectedTelco={selectedNewTelco}
-          onTelcoChange={setSelectedNewTelco}
-          loading={addingNumber}
-          error={addError}
-        />
-      )}
     </ScrollView>
   );
 }
@@ -365,119 +338,6 @@ function Stat({ value, label }: { value: number; label: string }) {
       <Text style={styles.statValue}>{value}</Text>
       <Text style={styles.statLabel}>{label}</Text>
     </View>
-  );
-}
-
-function AddNumberModal({
-  visible,
-  onClose,
-  onSubmit,
-  phoneNumber,
-  onPhoneChange,
-  selectedTelco,
-  onTelcoChange,
-  loading,
-  error,
-}: {
-  visible: boolean;
-  onClose: () => void;
-  onSubmit: () => void;
-  phoneNumber: string;
-  onPhoneChange: (v: string) => void;
-  selectedTelco: TelcoSupport;
-  onTelcoChange: (t: TelcoSupport) => void;
-  loading: boolean;
-  error: string | null;
-}) {
-  const { colors } = useTheme();
-  const styles = useThemedStyles(createStyles);
-  const telcoColor = TELCO_COLORS[selectedTelco].primary;
-  const telcoOnColor = TELCO_COLORS[selectedTelco].onPrimary;
-  const telcoMuted = TELCO_COLORS[selectedTelco].primaryMuted;
-
-  const cleanPhone = phoneNumber.replace(/\D/g, '');
-
-  return (
-    <Animated.View entering={FadeIn.duration(200)} style={styles.modalOverlay}>
-      <Animated.View entering={FadeIn.duration(200)} style={styles.modal}>
-        <View style={[{ backgroundColor: telcoColor }, styles.modalHeader]}>
-          <Text style={[{ color: telcoOnColor }, styles.modalTitle]}>
-            Add {TELCO_OPTIONS.find(o => o.value === selectedTelco)?.label} Number
-          </Text>
-          <Pressable onPress={onClose} hitSlop={12} style={styles.closeButton}>
-            <Text style={[{ color: telcoOnColor }, styles.closeText]}>✕</Text>
-          </Pressable>
-        </View>
-
-        <View style={styles.modalContent}>
-          <View style={styles.telcoSelector}>
-            {TELCO_OPTIONS.map((opt) => (
-              <Pressable
-                key={opt.value}
-                onPress={() => onTelcoChange(opt.value)}
-                style={[
-                  styles.telcoOption,
-                  selectedTelco === opt.value && {
-                    backgroundColor: opt.color,
-                    borderColor: opt.color,
-                  },
-                ]}
-                android_ripple={{ color: TELCO_COLORS[opt.value].primaryMuted }}
-              >
-                <Text style={[
-                  styles.telcoOptionText,
-                  selectedTelco === opt.value
-                    ? { color: '#FFFFFF' }
-                    : { color: opt.color },
-                ]}>
-                  {opt.value}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-
-          <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>Phone Number</Text>
-            <TextInput
-              style={[styles.textInput, { borderColor: telcoColor }]}
-              value={phoneNumber}
-              onChangeText={onPhoneChange}
-              placeholder="024 563 4567"
-              keyboardType="phone-pad"
-              autoComplete="tel"
-              maxLength={15}
-              autoFocus
-            />
-            <Text style={styles.inputHint}>
-              {cleanPhone.length} / 10 digits
-            </Text>
-          </View>
-
-          {error && (
-            <View style={[{ backgroundColor: colors.errorMuted, borderColor: colors.error }, styles.errorBox]}>
-              <Text style={styles.errorText}>{error}</Text>
-            </View>
-          )}
-
-          <View style={styles.modalActions}>
-            <PrimaryButton
-              label="Cancel"
-              variant="secondary"
-              onPress={onClose}
-              disabled={loading}
-              style={styles.cancelButton}
-            />
-            <PrimaryButton
-              label={loading ? 'Adding…' : 'Add Number'}
-              onPress={onSubmit}
-              disabled={loading || cleanPhone.length < 10}
-              loading={loading}
-              style={[{ backgroundColor: telcoColor }, styles.submitButton]}
-            />
-          </View>
-        </View>
-      </Animated.View>
-    </Animated.View>
   );
 }
 
@@ -582,65 +442,55 @@ const createStyles = (colors: Palette) =>
     section: {
       marginTop: spacing.xxl,
     },
-    telcoCards: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      gap: spacing.md,
-      marginTop: spacing.md,
-    },
-    telcoCard: {
-      flex: 1,
-      minWidth: 140,
-      maxWidth: 160,
-      borderWidth: 2,
-      borderRadius: radius.lg,
-      backgroundColor: colors.surface,
-      overflow: 'hidden',
-    },
-    telcoCardContent: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      padding: spacing.md,
-      gap: spacing.md,
-    },
-    telcoBadge: {
-      paddingHorizontal: spacing.sm,
-      paddingVertical: spacing.xs,
+    selectButton: {
+      paddingHorizontal: 8,
+      paddingVertical: 4,
       borderRadius: radius.sm,
+      borderWidth: 1,
+      borderColor: colors.border,
     },
-    telcoBadgeText: {
-      fontFamily: fontFamily.extrabold,
-      fontSize: 11,
-      letterSpacing: 0.5,
-    },
-    telcoInfo: {
-      flex: 1,
-      minWidth: 0,
-    },
-    telcoName: {
+    selectText: {
       ...type.caption,
-      fontFamily: fontFamily.semibold,
-      color: colors.textSecondary,
-    },
-    telcoNumber: {
-      ...type.meta,
       fontFamily: fontFamily.medium,
-      marginTop: 2,
+      fontSize: 11,
+      color: colors.textMuted,
     },
-    activeIndicator: {
-      paddingHorizontal: spacing.sm,
-      paddingVertical: spacing.xs,
+    addButtonRow: {
+      paddingHorizontal: 8,
+      paddingVertical: 4,
       borderRadius: radius.sm,
+      borderWidth: 1,
+      borderColor: colors.border,
     },
-    activeText: {
-      fontFamily: fontFamily.semibold,
-      fontSize: 10,
+    addText: {
+      ...type.caption,
+      fontFamily: fontFamily.medium,
+      fontSize: 11,
+      color: colors.textMuted,
+    },
+    telcoLogoWrap: {
+      width: 44,
+      height: 44,
+      borderRadius: 12,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    telcoLogo: {
+      width: 28,
+      height: 28,
+      resizeMode: 'contain',
+    },
+    selectedBadge: {
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      borderRadius: radius.sm,
+      backgroundColor: colors.success,
+    },
+    selectedText: {
+      ...type.caption,
+      fontFamily: fontFamily.medium,
+      fontSize: 11,
       color: '#FFFFFF',
-    },
-    addButton: {
-      marginTop: spacing.md,
-      borderColor: 'currentColor',
     },
     themeRow: {
       padding: spacing.lg,

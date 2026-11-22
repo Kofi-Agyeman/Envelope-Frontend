@@ -138,7 +138,7 @@ export default function RegisterScreen() {
           testID="register-phone"
         />
         <Field
-          label="Email (optional)"
+          label="Email"
           value={email}
           onChangeText={setEmail}
           placeholder="you@example.com"

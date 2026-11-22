@@ -15,7 +15,24 @@ import {
   onTokensChanged,
   getAccessToken,
 } from '@/services/tokenManager';
-import type { ForgotPasswordPayload, LoginPayload, Profile, RegisterPayload, TelcoSupport, AddNumPayload, MeResponse } from '@/types';
+import {
+  hasBiometricHardware,
+  isBiometricEnrolled,
+  authenticateBiometric,
+  storeBiometricCredentials,
+  getStoredBiometricCredentials,
+  clearBiometricCredentials,
+  isBiometricEnabled,
+} from '@/services/biometrics';
+import type {
+  ForgotPasswordPayload,
+  LoginPayload,
+  Profile,
+  RegisterPayload,
+  TelcoSupport,
+  AddNumPayload,
+  MeResponse,
+} from '@/types';
 import type { UserPreferences } from '@/types';
 import { profileFromWire } from '@/services/auth';
 
@@ -23,7 +40,7 @@ const PREFS_KEY = 'envelope.preferences';
 
 export const defaultPreferences: UserPreferences = {
   hideBalance: false,
-  biometricsEnabled: true,
+  biometricsEnabled: false,
   pushNotifications: true,
   hapticFeedback: true,
   hasSeenOnboarding: false,
@@ -36,11 +53,19 @@ type AuthState = {
   preferences: UserPreferences;
   /** Currently selected telco for theming and operations */
   selectedTelco: TelcoSupport | null;
+  /** Whether the device has biometric hardware available */
+  biometricAvailable: boolean;
+  /** Whether biometrics are enrolled on this device */
+  biometricEnrolled: boolean;
+  /** Whether biometric sign-in is currently enabled for this account */
+  biometricSignInEnabled: boolean;
   signIn: (payload: LoginPayload) => Promise<void>;
+  signInWithBiometrics: () => Promise<void>;
   signUp: (payload: RegisterPayload) => Promise<void>;
   forgotPassword: (payload: ForgotPasswordPayload) => Promise<void>;
   addNumber: (payload: AddNumPayload) => Promise<void>;
   setSelectedTelco: (telco: TelcoSupport) => void;
+  toggleBiometrics: (enabled: boolean) => Promise<void>;
   signOut: () => Promise<void>;
   completeOnboarding: () => void;
   setPreference: <K extends keyof UserPreferences>(
@@ -58,6 +83,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [preferences, setPreferences] =
     useState<UserPreferences>(defaultPreferences);
   const [selectedTelco, setSelectedTelcoState] = useState<TelcoSupport | null>(null);
+  const [biometricAvailable, setBiometricAvailable] = useState(false);
+  const [biometricEnrolled, setBiometricEnrolled] = useState(false);
+  const [biometricSignInEnabled, setBiometricSignInEnabled] = useState(false);
 
   // The boot restore below is async. If the user signs in or signs up while it
   // is still awaiting storage, its result is stale and must not overwrite the
@@ -100,6 +128,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
+  // Check biometric hardware availability on mount.
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const [hw, enrolled] = await Promise.all([
+        hasBiometricHardware(),
+        isBiometricEnrolled(),
+      ]);
+      if (!active) return;
+      setBiometricAvailable(hw);
+      setBiometricEnrolled(enrolled);
+      const enabled = await isBiometricEnabled();
+      setBiometricSignInEnabled(enabled);
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const applySession = useCallback((session: AuthSession) => {
     settled.current = true;
     setProfile(session.profile);
@@ -134,9 +181,44 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     async (payload: LoginPayload) => {
       const session = await authService.login(payload);
       applySession(session);
+      // If biometrics are enabled, store credentials for future biometric sign-in.
+      if (biometricSignInEnabled) {
+        await storeBiometricCredentials(payload.phone, payload.password).catch(() => {});
+      }
     },
-    [applySession],
+    [applySession, biometricSignInEnabled],
   );
+
+  const signInWithBiometrics = useCallback(async () => {
+    const stored = await getStoredBiometricCredentials();
+    if (!stored) throw new Error('No biometric credentials stored.');
+    const ok = await authenticateBiometric();
+    if (!ok) throw new Error('Biometric authentication failed.');
+    await signIn({ phone: stored.phone, password: stored.password });
+  }, [signIn]);
+
+  const toggleBiometrics = useCallback(async (enabled: boolean) => {
+    if (enabled && !biometricAvailable) {
+      throw new Error('This device does not support biometric authentication.');
+    }
+    if (enabled) {
+      const enrolled = await isBiometricEnrolled();
+      if (!enrolled) {
+        throw new Error('No biometric credentials enrolled on this device.');
+      }
+    }
+    setBiometricSignInEnabled(enabled);
+    if (enabled) {
+      // Prompt once to confirm the user wants to store credentials.
+      const ok = await authenticateBiometric();
+      if (!ok) {
+        setBiometricSignInEnabled(false);
+        throw new Error('Biometric authentication failed.');
+      }
+    } else {
+      await clearBiometricCredentials();
+    }
+  }, [biometricAvailable]);
 
   const signUp = useCallback(
     async (payload: RegisterPayload) => {
@@ -187,20 +269,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signOut = useCallback(async () => {
     await authService.logout();
+    await clearBiometricCredentials();
     setProfile(null);
     setToken(null);
     setStatus('signed-out');
+    setBiometricSignInEnabled(false);
   }, []);
 
   const setPreference = useCallback(
-    <K extends keyof UserPreferences>(key: K, value: UserPreferences[K]) => {
+    async <K extends keyof UserPreferences>(key: K, value: UserPreferences[K]) => {
       setPreferences((prev) => {
         const next = { ...prev, [key]: value };
         AsyncStorage.setItem(PREFS_KEY, JSON.stringify(next)).catch(() => {});
         return next;
       });
+      if (key === 'biometricsEnabled') {
+        await toggleBiometrics(value as boolean).catch(() => {
+          // Revert on failure
+          setPreferences((prev) => ({ ...prev, biometricsEnabled: !value }));
+        });
+      }
     },
-    [],
+    [toggleBiometrics],
   );
 
   const completeOnboarding = useCallback(() => {
@@ -214,11 +304,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       token,
       preferences,
       selectedTelco,
+      biometricAvailable,
+      biometricEnrolled,
+      biometricSignInEnabled,
       signIn,
+      signInWithBiometrics,
       signUp,
       forgotPassword,
       addNumber,
       setSelectedTelco,
+      toggleBiometrics,
       signOut,
       completeOnboarding,
       setPreference,
@@ -229,11 +324,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       token,
       preferences,
       selectedTelco,
+      biometricAvailable,
+      biometricEnrolled,
+      biometricSignInEnabled,
       signIn,
+      signInWithBiometrics,
       signUp,
       forgotPassword,
       addNumber,
       setSelectedTelco,
+      toggleBiometrics,
       signOut,
       completeOnboarding,
       setPreference,

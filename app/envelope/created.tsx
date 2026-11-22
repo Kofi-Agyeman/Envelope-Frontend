@@ -189,7 +189,7 @@ export default function CreateEnvelopeScreen() {
               <ActivityIndicator size="small" color={colors.textMuted} />
               <Text style={styles.eyebrow}>Please wait</Text>
             </View>
-            <Text style={styles.title}>Sealing your envelope</Text>
+              <Text style={styles.title}>Sealing your envelope</Text>
             <Text style={styles.subtitle}>
               Preparing a private link for {formatMoney(amount)}.
             </Text>

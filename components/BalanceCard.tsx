@@ -5,10 +5,13 @@ import { Icon } from '@/components/Icon';
 import { radius, spacing } from '@/constants/layout';
 import { fontFamily, tabularNums, type } from '@/constants/typography';
 import type { Palette } from '@/constants/theme';
+import { TELCO_COLORS } from '@/constants/theme';
 import { useThemedStyles, useTheme } from '@/store/theme';
 import { formatMoney } from '@/utils/format';
+import { maskPhone } from '@/utils/format';
 import { haptics } from '@/utils/haptics';
 import type { Balance } from '@/types';
+import type { TelcoSupport } from '@/constants/theme';
 
 type Props = {
   balance: Balance | null;
@@ -19,6 +22,8 @@ type Props = {
   name?: string;
   onAvatarPress?: () => void;
   initials?: string;
+  telco?: TelcoSupport | null;
+  phoneNumber?: string | null;
 };
 
 /**
@@ -34,9 +39,16 @@ export function BalanceCard({
   name,
   onAvatarPress,
   initials = 'EN',
+  telco,
+  phoneNumber,
 }: Props) {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
+
+  const telcoColor = telco ? TELCO_COLORS[telco].primary : colors.primary;
+  const telcoOnColor = telco ? TELCO_COLORS[telco].onPrimary : colors.onPrimary;
+  const telcoShort = telco ? TELCO_COLORS[telco].shortName : 'MM';
+  const telcoName = telco ? TELCO_COLORS[telco].name : 'Mobile Money';
 
   return (
     <View>
@@ -66,10 +78,14 @@ export function BalanceCard({
       <Animated.View entering={FadeIn.delay(60).duration(360)} style={styles.card}>
         <View style={styles.cardTop}>
           <View style={styles.walletBrand}>
-            <View style={styles.mtnMark}>
-              <Text style={styles.mtnMarkText}>MTN</Text>
+            <View style={[styles.mtnMark, { backgroundColor: telcoColor }]}>
+              <Text style={[styles.mtnMarkText, { color: telcoOnColor }]}>
+                {telcoShort}
+              </Text>
             </View>
-            <Text style={styles.walletLabel}>{balance?.walletLabel ?? 'MTN MoMo'}</Text>
+            <Text style={styles.walletLabel}>
+              {balance?.walletLabel ?? telcoName}
+            </Text>
           </View>
           <Pressable
             onPress={() => {
@@ -99,13 +115,15 @@ export function BalanceCard({
           </Text>
         )}
 
-        <View style={styles.cardBottom}>
-          <Text style={styles.cardNumber}>{balance?.maskedPhone ?? '•••• 0000'}</Text>
-          <View style={styles.statusPill}>
-            <View style={[styles.statusDot, { backgroundColor: colors.success }]} />
-            <Text style={styles.statusText}>Linked</Text>
+        {phoneNumber ? (
+          <View style={styles.cardBottom}>
+            <Text style={styles.cardNumber}>{maskPhone(phoneNumber)}</Text>
+            <View style={styles.statusPill}>
+              <View style={[styles.statusDot, { backgroundColor: colors.success }]} />
+              <Text style={styles.statusText}>Linked</Text>
+            </View>
           </View>
-        </View>
+        ) : null}
       </Animated.View>
     </View>
   );

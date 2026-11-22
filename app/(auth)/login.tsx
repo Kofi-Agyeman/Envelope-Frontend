@@ -1,5 +1,5 @@
-import React, { useCallback, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Link, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
@@ -19,7 +19,7 @@ export default function LoginScreen() {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
-  const { signIn, preferences } = useAuth();
+  const { signIn, preferences, biometricAvailable, biometricEnrolled, biometricSignInEnabled, signInWithBiometrics } = useAuth();
   const router = useRouter();
 
   const [phone, setPhone] = useState('');
@@ -27,6 +27,12 @@ export default function LoginScreen() {
   const [secure, setSecure] = useState(true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showBiometric, setShowBiometric] = useState(false);
+
+  useEffect(() => {
+    // Show biometric option when credentials are stored and biometrics are available/enrolled.
+    setShowBiometric(biometricAvailable && biometricEnrolled && biometricSignInEnabled);
+  }, [biometricAvailable, biometricEnrolled, biometricSignInEnabled]);
 
   const canSubmit = phone.trim().length >= 10 && password.length >= 4;
 
@@ -54,6 +60,27 @@ export default function LoginScreen() {
       setLoading(false);
     }
   }, [canSubmit, loading, password, phone, preferences.hasSeenOnboarding, router, signIn]);
+
+  const handleBiometricSignIn = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      await signInWithBiometrics();
+      haptics.success();
+      router.replace(
+        preferences.hasSeenOnboarding ? '/(tabs)' : '/onboarding',
+      );
+    } catch (e) {
+      haptics.error();
+      setError(
+        e instanceof Error
+          ? e.message
+          : 'Biometric sign-in failed. Please try again.',
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [loading, preferences.hasSeenOnboarding, router, signInWithBiometrics]);
 
   return (
     <KeyboardSafeScrollView
@@ -120,6 +147,20 @@ export default function LoginScreen() {
             <Text style={styles.errorText}>{error}</Text>
           </Animated.View>
         ) : null}
+
+        {showBiometric && (
+          <Animated.View entering={FadeIn.duration(200)} style={styles.biometricRow}>
+            <PrimaryButton
+              label="Sign in with Face ID / Fingerprint"
+              icon={<Icon name="fingerprint" size={18} color={colors.onPrimary} />}
+              onPress={handleBiometricSignIn}
+              loading={loading}
+              loadingLabel="Authenticating…"
+              variant="ghost"
+              style={styles.biometricButton}
+            />
+          </Animated.View>
+        )}
 
         <PrimaryButton
           label="Log in"
@@ -201,6 +242,12 @@ const createStyles = (colors: Palette) =>
       ...type.caption,
       color: colors.error,
       flexShrink: 1,
+    },
+    biometricRow: {
+      marginTop: spacing.md,
+    },
+    biometricButton: {
+      alignSelf: 'stretch',
     },
     footer: {
       marginTop: 'auto',

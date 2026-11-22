@@ -37,9 +37,19 @@ export default function HomeScreen() {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
-  const { profile, preferences, setPreference } = useAuth();
+  const { profile, preferences, setPreference, selectedTelco } = useAuth();
   const { balance, envelopes, loadingBalance, loadingEnvelopes } = useData();
   const [amount, setAmount] = useState(100);
+
+  const activePhone = useMemo(() => {
+    if (!profile || !selectedTelco) return null;
+    const field = {
+      MTN: profile.mtnPhone,
+      Telecel: profile.telecelPhone,
+      AT: profile.atPhone,
+    }[selectedTelco];
+    return field ?? null;
+  }, [profile, selectedTelco]);
 
   const recent = useMemo(() => envelopes.slice(0, 4), [envelopes]);
 
@@ -79,6 +89,8 @@ export default function HomeScreen() {
         greeting={greetingForHour()}
         name={profile ? firstName(profile.fullName) : ''}
         initials={profile?.initials ?? 'EN'}
+        telco={selectedTelco ?? undefined}
+        phoneNumber={activePhone}
         onAvatarPress={() => router.push('/(tabs)/profile')}
       />
 

@@ -1,5 +1,4 @@
 import { Tabs } from 'expo-router/js-tabs';
-import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import React from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -17,7 +16,13 @@ const TAB_ICONS: Record<string, IconName> = {
   profile: 'profile',
 };
 
-function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTabBarProps) {
+type TabBarProps = {
+  state: { routes: { key: string; name: string }[]; index: number };
+  descriptors: Record<string, any>;
+  navigation: { navigate: (key: string) => void };
+};
+
+function TabBar({ state, descriptors, navigation }: TabBarProps) {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
@@ -39,14 +44,9 @@ function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTabBarProp
             <Pressable
               key={route.key}
               onPress={() => {
-                const event = emitter.emit({
-                  type: 'tabPress',
-                  target: route.key,
-                  canPreventDefault: true,
-                });
-                if (!focused && !event.defaultPrevented) {
+                if (!focused) {
                   haptics.light();
-                  navigateToTab(route.key);
+                  navigation.navigate(route.name);
                 }
               }}
               style={styles.item}

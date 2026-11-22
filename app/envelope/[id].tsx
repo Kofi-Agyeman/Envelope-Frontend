@@ -19,6 +19,7 @@ import { StatusBadge, statusDescription } from '@/components/StatusBadge';
 import { Icon } from '@/components/Icon';
 import { Card, EmptyState, GroupLabel, ListGroup, ListRow, screenContent } from '@/components/ui';
 import type { Palette } from '@/constants/theme';
+import { TELCO_LABELS } from '@/constants/theme';
 import { useThemedStyles, useTheme } from '@/store/theme';
 import { radius, spacing } from '@/constants/layout';
 import { fontFamily, tabularNums, type } from '@/constants/typography';
@@ -277,10 +278,10 @@ export default function EnvelopeDetailScreen() {
                   </Text>
                 </Pressable>
               </View>
-              <Text style={styles.linkHint}>
-                Anyone with this link can claim the envelope. Share it only with the person
-                you are paying.
-              </Text>
+                <Text style={styles.linkHint}>
+                  Anyone with this link can claim the envelope. Share it only with the person
+                  you are paying.
+                </Text>
               <Text style={styles.linkExpiry}>
                 {envelope.expiresAt
                   ? `Link stops working ${formatDateLong(envelope.expiresAt)} · ${formatTime(envelope.expiresAt)}`
@@ -418,6 +419,10 @@ export default function EnvelopeDetailScreen() {
           <GroupLabel>Details</GroupLabel>
           <ListGroup>
             <ListRow title="Envelope code" value={envelope.code} />
+            <ListRow
+              title="Network"
+              value={envelope.telco ? TELCO_LABELS[envelope.telco] : '—'}
+            />
             <ListRow
               title="Created"
               value={`${formatDateLong(envelope.createdAt)} · ${formatTime(envelope.createdAt)}`}

@@ -18,6 +18,8 @@ export type Envelope = {
   createdAt: string;
   claimedAt?: string | null;
   completedAt?: string | null;
+  /** The telco network the envelope was created with (e.g. MTN, Telecel, AT). */
+  telco?: TelcoSupport | null;
   /**
    * The moment the claim link stops working, as decided by the backend
    * (`expiry_at` from GET /utilities/envelopes). `null` means the server has not
@@ -236,6 +238,8 @@ export type EnvelopeHistoryItem = {
   transaction_state: string;
   amount: number | string;
   shareUrl: string;
+  /** The telco network the envelope was created with. */
+  telco?: TelcoSupport | null;
 };
 
 export type LoginPayload = {

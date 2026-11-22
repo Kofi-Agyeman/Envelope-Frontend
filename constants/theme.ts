@@ -9,6 +9,8 @@ export const TELCO_COLORS: Record<TelcoSupport, {
   primaryMuted: string;
   primaryFaint: string;
   accent: string;
+  name: string;
+  shortName: string;
 }> = {
   MTN: {
     primary: '#FFCB05',
@@ -17,6 +19,8 @@ export const TELCO_COLORS: Record<TelcoSupport, {
     primaryMuted: 'rgba(255, 203, 5, 0.18)',
     primaryFaint: 'rgba(255, 203, 5, 0.09)',
     accent: '#8A6A00',
+    name: 'MTN Mobile Money',
+    shortName: 'MTN',
   },
   Telecel: {
     primary: '#E60012',
@@ -25,6 +29,8 @@ export const TELCO_COLORS: Record<TelcoSupport, {
     primaryMuted: 'rgba(230, 0, 18, 0.18)',
     primaryFaint: 'rgba(230, 0, 18, 0.09)',
     accent: '#E60012',
+    name: 'Telecel Cash',
+    shortName: 'Telecel',
   },
   AT: {
     primary: '#00A651',
@@ -33,7 +39,15 @@ export const TELCO_COLORS: Record<TelcoSupport, {
     primaryMuted: 'rgba(0, 166, 81, 0.18)',
     primaryFaint: 'rgba(0, 166, 81, 0.09)',
     accent: '#00A651',
+    name: 'AirtelTigo Money',
+    shortName: 'AT',
   },
+};
+
+export const TELCO_LABELS: Record<TelcoSupport, string> = {
+  MTN: 'MTN Mobile Money',
+  Telecel: 'Telecel Cash',
+  AT: 'AirtelTigo Money',
 };
 
 /**
@@ -156,20 +170,3 @@ export const makeShadows = (scheme: 'light' | 'dark') => ({
     elevation: scheme === 'dark' ? 0 : 1,
   },
 });
-
-/** Creates a telco-specific palette by overriding brand colors. */
-export const makeTelcoPalette = (
-  base: Palette,
-  telco: TelcoSupport,
-): Palette => {
-  const tc = TELCO_COLORS[telco];
-  return {
-    ...base,
-    primary: tc.primary,
-    onPrimary: tc.onPrimary,
-    primaryDark: tc.primaryDark,
-    primaryMuted: tc.primaryMuted,
-    primaryFaint: tc.primaryFaint,
-    accent: tc.accent,
-  };
-};
