@@ -2,7 +2,7 @@
   "expo": {
     "name": "Envelope",
     "slug": "envelope",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "envelope",
@@ -36,16 +36,23 @@
     },
     "plugins": [
       "expo-router",
-      "expo-notifications"
+      "expo-notifications",
+      "expo-font",
+      "expo-status-bar"
     ],
     "experiments": {
       "typedRoutes": false
     },
     "extra": {
-      "router": {},
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
       "eas": {
-        "projectId": "6f3d5d20-430a-4de1-b6f3-b78ee9590ce6"
+        "projectId": "dab15f3f-f047-477e-b832-5d832de0427a"
       }
-    }
+    },
+    "owner": "igweokolodaniel"
   }
 }
