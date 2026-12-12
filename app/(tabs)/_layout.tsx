@@ -21,10 +21,10 @@ function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTabBarProp
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
-  const bottomPad = Math.max(insets.bottom, Platform.OS === 'ios' ? 6 : 8);
+  const bottomPad = Math.max(insets.bottom, Platform.OS === 'ios' ? 6 : 10);
 
   return (
-    <View style={[styles.bar, { paddingBottom: bottomPad }]}>
+    <View style={[styles.bar, { paddingBottom: bottomPad }]} accessibilityRole="tablist">
       <View style={styles.inner}>
         {state.routes.map((route, index) => {
           const { options } = descriptors[route.key];
@@ -49,19 +49,18 @@ function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTabBarProp
                   navigateToTab(route.key);
                 }
               }}
-              style={styles.item}
+              style={({ pressed }) => [styles.item, pressed && !focused && styles.itemPressed]}
               accessibilityRole="tab"
               accessibilityState={{ selected: focused }}
               accessibilityLabel={label}
             >
-              <View style={[styles.iconPill, focused && styles.iconPillActive]}>
-                <Icon
-                  name={icon}
-                  size={21}
-                  color={focused ? colors.text : colors.textMuted}
-                  strokeWidth={focused ? 2.1 : 1.8}
-                />
-              </View>
+              <View style={[styles.indicator, focused && styles.indicatorActive]} />
+              <Icon
+                name={icon}
+                size={22}
+                color={focused ? colors.text : colors.textMuted}
+                strokeWidth={focused ? 2.2 : 1.8}
+              />
               <Text style={[styles.label, focused && styles.labelActive]}>{label}</Text>
             </Pressable>
           );
@@ -95,7 +94,6 @@ const createStyles = (colors: Palette) =>
       backgroundColor: colors.surface,
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: colors.borderStrong,
-      paddingTop: 6,
     },
     inner: {
       flexDirection: 'row',
@@ -107,18 +105,25 @@ const createStyles = (colors: Palette) =>
       flex: 1,
       alignItems: 'center',
       justifyContent: 'center',
-      gap: 2,
-      minHeight: layout.minTouchTarget + 6,
+      gap: 3,
+      paddingTop: 10,
+      paddingBottom: 2,
+      minHeight: layout.minTouchTarget + 10,
     },
-    iconPill: {
-      width: 56,
-      height: 30,
-      borderRadius: 15,
-      alignItems: 'center',
-      justifyContent: 'center',
+    itemPressed: {
+      opacity: 0.6,
     },
-    iconPillActive: {
-      backgroundColor: colors.primaryMuted,
+    indicator: {
+      position: 'absolute',
+      top: 0,
+      width: 28,
+      height: 3,
+      borderBottomLeftRadius: 3,
+      borderBottomRightRadius: 3,
+      backgroundColor: 'transparent',
+    },
+    indicatorActive: {
+      backgroundColor: colors.primary,
     },
     label: {
       fontFamily: fontFamily.medium,

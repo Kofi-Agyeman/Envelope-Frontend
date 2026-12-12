@@ -41,7 +41,7 @@ const MODES: ThemeMode[] = ['light', 'dark', 'system'];
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const systemScheme = useColorScheme();
-  const [mode, setModeState] = useState<ThemeMode>('dark');
+  const [mode, setModeState] = useState<ThemeMode>('system');
   const [ready, setReady] = useState(false);
   const [telco, setTelcoState] = useState<TelcoSupport | null>(null);
 
@@ -79,15 +79,15 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   
 
   const value = useMemo<ThemeState>(() => {
-    const effectiveMode: ThemeMode = ready ? mode : 'dark';
+    const effectiveMode: ThemeMode = ready ? mode : 'system';
     const effectiveScheme: ResolvedScheme =
       effectiveMode === 'system'
-        ? (systemScheme === 'light' ? 'light' : 'dark')
+        ? (systemScheme === 'dark' ? 'dark' : 'light')
         : effectiveMode;
     let colors: Palette =
       effectiveScheme === 'dark' ? darkColors : lightColors;
     if (telco) {
-      colors = makeTelcoPalette(colors, telco);
+      colors = makeTelcoPalette(colors, telco, effectiveScheme);
     }
 
     return {

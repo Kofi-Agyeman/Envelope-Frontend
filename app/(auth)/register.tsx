@@ -1,16 +1,13 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Link, useRouter } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { Field, PasswordToggle } from '@/components/Field';
-import { KeyboardSafeScrollView } from '@/components/KeyboardSafeScrollView';
+import { FormBody, FormHeader, FormScreen } from '@/components/FormScreen';
 import { PrimaryButton } from '@/components/PrimaryButton';
-import { Icon } from '@/components/Icon';
-import { LogoMark } from '@/components/Logo';
+import { InlineAlert, TopBar } from '@/components/ui';
 import type { Palette } from '@/constants/theme';
 import { useThemedStyles, useTheme } from '@/store/theme';
-import { layout, radius, spacing } from '@/constants/layout';
+import { spacing } from '@/constants/layout';
 import { fontFamily, type } from '@/constants/typography';
 import { haptics } from '@/utils/haptics';
 import { useAuth } from '@/store/auth';
@@ -34,7 +31,6 @@ export default function RegisterScreen() {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const { signUp } = useAuth();
 
   const [fullName, setFullName] = useState('');
@@ -44,23 +40,43 @@ export default function RegisterScreen() {
   const [confirm, setConfirm] = useState('');
   const [secure, setSecure] = useState(true);
   const [loading, setLoading] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const strength = useMemo(() => scorePassword(password), [password]);
 
-  const mismatch = confirm.length > 0 && password !== confirm;
   // Email is optional on the wire (`EmailStr | None`), so a blank field is
   // valid; a non-blank field must still look like an address.
-  const emailValid = email.trim().length === 0 || email.includes('@');
-  const canSubmit =
-    fullName.trim().length >= 2 &&
-    phone.replace(/\D/g, '').length >= 10 &&
-    emailValid &&
-    password.length >= 6 &&
-    password === confirm;
+  const emailValid = email.trim().length === 0 || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+  const errors = {
+    fullName: fullName.trim().length >= 2 ? null : 'Enter your full name.',
+    phone: phone.replace(/\D/g, '').length >= 10 ? null : 'Enter a 10-digit phone number.',
+    email: emailValid ? null : 'Enter a valid email address, or leave it blank.',
+    password: password.length >= 6 ? null : 'Use at least 6 characters.',
+    confirm:
+      confirm.length === 0
+        ? 'Re-enter your password.'
+        : password !== confirm
+          ? 'Passwords do not match.'
+          : null,
+  };
+  const hasErrors = Object.values(errors).some(Boolean);
+  // Field errors appear after the first submit attempt, except for the ones
+  // that are only useful live (a typo'd email, a mismatched confirmation).
+  const show = (key: keyof typeof errors) => {
+    if (submitted) return errors[key];
+    if (key === 'email' && email.length > 0) return errors.email;
+    if (key === 'confirm' && confirm.length > 0) return errors.confirm;
+    return null;
+  };
 
   const handleSubmit = useCallback(async () => {
-    if (!canSubmit || loading) return;
+    if (loading) return;
+    setSubmitted(true);
+    if (hasErrors) {
+      haptics.error();
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -81,42 +97,34 @@ export default function RegisterScreen() {
     } finally {
       setLoading(false);
     }
-  }, [canSubmit, confirm, email, fullName, loading, password, phone, router, signUp]);
+  }, [confirm, email, fullName, hasErrors, loading, password, phone, router, signUp]);
 
   return (
-    <KeyboardSafeScrollView
-      style={styles.screen}
-      contentContainerStyle={[
-        styles.content,
-        { paddingTop: insets.top + spacing.lg, paddingBottom: insets.bottom + spacing.xl },
-      ]}
-      keyboardShouldPersistTaps="handled"
-      showsVerticalScrollIndicator={false}
+    <FormScreen
+      top={
+        <TopBar
+          onBack={() => (router.canGoBack() ? router.back() : router.replace('/(auth)/login'))}
+          style={styles.topBar}
+        />
+      }
+      footer={
+        <View style={styles.footer}>
+          <Text style={styles.footerText}>Already have an account?</Text>
+          <Link href="/(auth)/login" asChild>
+            <Pressable accessibilityRole="link" hitSlop={8}>
+              <Text style={styles.footerLink}>Log in</Text>
+            </Pressable>
+          </Link>
+        </View>
+      }
     >
-      <View style={styles.nav}>
-        <Pressable
-          onPress={() => (router.canGoBack() ? router.back() : router.replace('/(auth)/login'))}
-          hitSlop={12}
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-          style={styles.back}
-        >
-          <Icon name="chevronBack" size={20} color={colors.text} />
-        </Pressable>
-        <LogoMark size={30} />
-        <View style={styles.navSpacer} />
-      </View>
+      <FormHeader
+        title="Create your account"
+        subtitle="Send money with a link in under a minute. Your phone number signs you in."
+        style={styles.header}
+      />
 
-      <Animated.View entering={FadeIn.duration(360)} style={styles.headlineBlock}>
-        <Text style={styles.title} accessibilityRole="header">
-          Create your account
-        </Text>
-        <Text style={styles.subtitle}>
-          Your phone number becomes your Envelope wallet. It takes under a minute.
-        </Text>
-      </Animated.View>
-
-      <Animated.View entering={FadeInDown.delay(80).duration(440)} style={styles.form}>
+      <FormBody>
         <Field
           label="Full name"
           value={fullName}
@@ -124,6 +132,7 @@ export default function RegisterScreen() {
           placeholder="Kofi Agyeman"
           autoComplete="name"
           autoCapitalize="words"
+          error={show('fullName')}
           testID="register-name"
         />
         <Field
@@ -133,18 +142,20 @@ export default function RegisterScreen() {
           placeholder="024 563 4567"
           keyboardType="phone-pad"
           autoComplete="tel"
-          prefix="+233"
-          hint="We never share your number with recipients."
+          hint="Recipients never see your number."
+          error={show('phone')}
           testID="register-phone"
         />
         <Field
-          label="Email (optional)"
+          label="Email"
+          labelAside="Optional"
           value={email}
           onChangeText={setEmail}
           placeholder="you@example.com"
           keyboardType="email-address"
           autoComplete="email"
-          error={emailValid ? null : 'Enter a valid email address.'}
+          hint="Used to reset your password."
+          error={show('email')}
           testID="register-email"
         />
 
@@ -156,13 +167,18 @@ export default function RegisterScreen() {
             placeholder="At least 6 characters"
             secureTextEntry={secure}
             autoComplete="new-password"
+            error={show('password')}
             testID="register-password"
             accessory={
               <PasswordToggle secure={secure} onPress={() => setSecure((s) => !s)} />
             }
           />
           {password.length > 0 ? (
-            <View style={styles.strengthRow}>
+            <View
+              style={styles.strengthRow}
+              accessible
+              accessibilityLabel={`Password strength: ${PASSWORD_LABELS[strength]}`}
+            >
               <View style={styles.strengthBars}>
                 {[0, 1, 2, 3].map((i) => (
                   <View
@@ -191,89 +207,37 @@ export default function RegisterScreen() {
           placeholder="Repeat your password"
           secureTextEntry={secure}
           autoComplete="new-password"
-          error={mismatch ? 'Passwords do not match.' : null}
+          returnKeyType="go"
+          onSubmitEditing={handleSubmit}
+          error={show('confirm')}
           testID="register-confirm"
         />
 
-        {error ? (
-          <Animated.View entering={FadeIn.duration(200)} style={styles.errorBox}>
-            <Icon name="alert" size={16} color={colors.error} />
-            <Text style={styles.errorText}>{error}</Text>
-          </Animated.View>
-        ) : null}
+        {error ? <InlineAlert tone="error" message={error} /> : null}
 
-        <PrimaryButton
-          label="Create account"
-          onPress={handleSubmit}
-          loading={loading}
-          loadingLabel="Creating account…"
-          disabled={!canSubmit}
-          style={styles.submit}
-        />
-
-        <Text style={styles.legal}>
-          By continuing you agree to the Envelope Terms of Service and Privacy Policy.
-        </Text>
-      </Animated.View>
-
-      <View style={styles.footer}>
-        <Text style={styles.footerText}>Already have an account?</Text>
-        <Link href="/(auth)/login" asChild>
-          <Pressable accessibilityRole="link" hitSlop={8}>
-            <Text style={styles.footerLink}>Log in</Text>
-          </Pressable>
-        </Link>
-      </View>
-    </KeyboardSafeScrollView>
+        <View style={styles.submitBlock}>
+          <PrimaryButton
+            label="Create account"
+            onPress={handleSubmit}
+            loading={loading}
+            loadingLabel="Creating account…"
+          />
+          <Text style={styles.legal}>
+            By continuing you agree to the Envelope Terms of Service and Privacy Policy.
+          </Text>
+        </View>
+      </FormBody>
+    </FormScreen>
   );
 }
 
 const createStyles = (colors: Palette) =>
   StyleSheet.create({
-    screen: {
-      flex: 1,
-      backgroundColor: colors.background,
+    topBar: {
+      marginBottom: 0,
     },
-    content: {
-      flexGrow: 1,
-      paddingHorizontal: layout.screenPadding,
-      maxWidth: 440,
-      width: '100%',
-      alignSelf: 'center',
-    },
-    nav: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-    },
-    navSpacer: {
-      width: 40,
-    },
-    back: {
-      width: 40,
-      height: 40,
-      borderRadius: radius.md,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: colors.surface,
-      borderWidth: 1,
-      borderColor: colors.border,
-    },
-    headlineBlock: {
-      marginTop: spacing.xxxl,
-      gap: spacing.sm,
-    },
-    title: {
-      ...type.display,
-      color: colors.text,
-    },
-    subtitle: {
-      ...type.body,
-      color: colors.textSecondary,
-    },
-    form: {
-      marginTop: spacing.xxxl,
-      gap: spacing.xl,
+    header: {
+      marginTop: spacing.lg,
     },
     passwordBlock: {
       gap: spacing.sm,
@@ -299,31 +263,16 @@ const createStyles = (colors: Palette) =>
       minWidth: 70,
       textAlign: 'right',
     },
-    errorBox: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.sm,
-      padding: spacing.md,
-      borderRadius: radius.md,
-      backgroundColor: colors.errorMuted,
-    },
-    errorText: {
-      ...type.caption,
-      color: colors.error,
-      flexShrink: 1,
-    },
-    submit: {
+    submitBlock: {
+      gap: spacing.md,
       marginTop: spacing.xs,
     },
     legal: {
       ...type.meta,
       color: colors.textMuted,
       textAlign: 'center',
-      marginTop: -spacing.sm,
     },
     footer: {
-      marginTop: 'auto',
-      paddingTop: spacing.xxxl,
       flexDirection: 'row',
       justifyContent: 'center',
       gap: spacing.xs + 2,

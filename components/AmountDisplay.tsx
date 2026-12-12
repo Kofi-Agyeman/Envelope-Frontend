@@ -32,7 +32,7 @@ export function AmountDisplay({ value, onCommit, min, max }: Props) {
   const styles = useThemedStyles(createStyles);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
-  const inputRef = useRef<TextInput>(null);
+  const inputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
 
   useEffect(() => {
     if (!editing) setDraft('');
@@ -102,7 +102,9 @@ export function AmountDisplay({ value, onCommit, min, max }: Props) {
       </View>
 
       <Text style={styles.hintText}>
-        {editing ? 'Press return to confirm' : 'Tap amount to edit'}
+        {editing
+          ? `Between ${currency.code} ${min} and ${currency.code} ${max}`
+          : 'Tap the amount to type it'}
       </Text>
     </Pressable>
   );
@@ -125,7 +127,7 @@ const createStyles = (colors: Palette) =>
       fontSize: 20,
       lineHeight: 24,
       color: colors.textMuted,
-      marginTop: 9,
+      marginTop: 11,
     },
     value: {
       ...type.heroAmount,
@@ -143,6 +145,8 @@ const createStyles = (colors: Palette) =>
       textAlign: 'center',
       borderBottomWidth: 2,
       borderBottomColor: colors.primary,
+      outlineStyle: 'solid',
+      outlineWidth: 0,
     },
     hintText: {
       ...type.meta,

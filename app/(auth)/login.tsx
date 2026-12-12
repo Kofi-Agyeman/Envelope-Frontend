@@ -1,16 +1,16 @@
 import React, { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Link, useRouter } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { Field, PasswordToggle } from '@/components/Field';
-import { KeyboardSafeScrollView } from '@/components/KeyboardSafeScrollView';
+import { FormBody, FormHeader, FormScreen } from '@/components/FormScreen';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { Icon } from '@/components/Icon';
 import { Logo } from '@/components/Logo';
+import { InlineAlert } from '@/components/ui';
 import type { Palette } from '@/constants/theme';
 import { useThemedStyles, useTheme } from '@/store/theme';
-import { layout, radius, spacing } from '@/constants/layout';
+import { spacing } from '@/constants/layout';
 import { fontFamily, type } from '@/constants/typography';
 import { haptics } from '@/utils/haptics';
 import { useAuth } from '@/store/auth';
@@ -18,7 +18,6 @@ import { useAuth } from '@/store/auth';
 export default function LoginScreen() {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
-  const insets = useSafeAreaInsets();
   const { signIn, preferences } = useAuth();
   const router = useRouter();
 
@@ -26,12 +25,20 @@ export default function LoginScreen() {
   const [password, setPassword] = useState('');
   const [secure, setSecure] = useState(true);
   const [loading, setLoading] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const canSubmit = phone.trim().length >= 10 && password.length >= 4;
+  const phoneError =
+    phone.replace(/\D/g, '').length >= 10 ? null : 'Enter your 10-digit phone number.';
+  const passwordError = password.length >= 4 ? null : 'Enter your password.';
 
   const handleSubmit = useCallback(async () => {
-    if (!canSubmit || loading) return;
+    if (loading) return;
+    setSubmitted(true);
+    if (phoneError || passwordError) {
+      haptics.error();
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -53,32 +60,39 @@ export default function LoginScreen() {
     } finally {
       setLoading(false);
     }
-  }, [canSubmit, loading, password, phone, preferences.hasSeenOnboarding, router, signIn]);
+  }, [loading, password, passwordError, phone, phoneError, preferences.hasSeenOnboarding, router, signIn]);
 
   return (
-    <KeyboardSafeScrollView
-      style={styles.screen}
-      contentContainerStyle={[
-        styles.content,
-        { paddingTop: insets.top + spacing.xxl, paddingBottom: insets.bottom + spacing.xl },
-      ]}
-      keyboardShouldPersistTaps="handled"
-      showsVerticalScrollIndicator={false}
+    <FormScreen
+      top={
+        <Animated.View entering={FadeIn.duration(320)} style={styles.brand}>
+          <Logo size={34} />
+        </Animated.View>
+      }
+      footer={
+        <View style={styles.footer}>
+          <View style={styles.footerRow}>
+            <Text style={styles.footerText}>New to Envelope?</Text>
+            <Link href="/(auth)/register" asChild>
+              <Pressable accessibilityRole="link" hitSlop={8}>
+                <Text style={styles.footerLink}>Create an account</Text>
+              </Pressable>
+            </Link>
+          </View>
+          <View style={styles.trust}>
+            <Icon name="shield" size={14} color={colors.textMuted} />
+            <Text style={styles.trustText}>Payments are settled through mobile money.</Text>
+          </View>
+        </View>
+      }
     >
-      <Animated.View entering={FadeIn.duration(360)}>
-        <Logo size={34} />
-      </Animated.View>
+      <FormHeader
+        title="Welcome back"
+        subtitle="Sign in to send money with a link. No recipient number needed."
+        style={styles.header}
+      />
 
-      <Animated.View entering={FadeInDown.delay(60).duration(420)} style={styles.headlineBlock}>
-        <Text style={styles.headline} accessibilityRole="header">
-          Welcome back
-        </Text>
-        <Text style={styles.subhead}>
-          Sign in to send money with a link. No recipient number needed.
-        </Text>
-      </Animated.View>
-
-      <Animated.View entering={FadeInDown.delay(120).duration(440)} style={styles.form}>
+      <FormBody>
         <Field
           label="Phone number"
           value={phone}
@@ -86,7 +100,7 @@ export default function LoginScreen() {
           placeholder="024 563 4567"
           keyboardType="phone-pad"
           autoComplete="tel"
-          prefix="+233"
+          error={submitted ? phoneError : null}
           testID="login-phone"
         />
 
@@ -98,7 +112,9 @@ export default function LoginScreen() {
             placeholder="Enter your password"
             secureTextEntry={secure}
             autoComplete="password"
+            returnKeyType="go"
             onSubmitEditing={handleSubmit}
+            error={submitted ? passwordError : null}
             testID="login-password"
             accessory={
               <PasswordToggle secure={secure} onPress={() => setSecure((s) => !s)} />
@@ -106,105 +122,46 @@ export default function LoginScreen() {
           />
           <Pressable
             onPress={() => router.push('/(auth)/forgot-password')}
-            accessibilityRole="button"
+            accessibilityRole="link"
             hitSlop={8}
-            style={styles.forgot}
+            style={({ pressed }) => [styles.forgot, pressed && { opacity: 0.6 }]}
           >
             <Text style={styles.forgotText}>Forgot password?</Text>
           </Pressable>
         </View>
 
-        {error ? (
-          <Animated.View entering={FadeIn.duration(200)} style={styles.errorBox}>
-            <Icon name="alert" size={16} color={colors.error} />
-            <Text style={styles.errorText}>{error}</Text>
-          </Animated.View>
-        ) : null}
+        {error ? <InlineAlert tone="error" message={error} /> : null}
 
         <PrimaryButton
           label="Log in"
           onPress={handleSubmit}
           loading={loading}
           loadingLabel="Signing in…"
-          disabled={!canSubmit}
           accessibilityHint="Signs in to your Envelope account"
         />
-      </Animated.View>
-
-      <View style={styles.footer}>
-        <View style={styles.footerRow}>
-          <Text style={styles.footerText}>New to Envelope?</Text>
-          <Link href="/(auth)/register" asChild>
-            <Pressable accessibilityRole="link" hitSlop={8}>
-              <Text style={styles.footerLink}>Create an account</Text>
-            </Pressable>
-          </Link>
-        </View>
-        <View style={styles.trust}>
-          <Icon name="shield" size={14} color={colors.textMuted} />
-          <Text style={styles.trustText}>
-            Payments are settled through mobile money.
-          </Text>
-        </View>
-      </View>
-    </KeyboardSafeScrollView>
+      </FormBody>
+    </FormScreen>
   );
 }
 
 const createStyles = (colors: Palette) =>
   StyleSheet.create({
-    screen: {
-      flex: 1,
-      backgroundColor: colors.background,
+    brand: {
+      marginTop: spacing.lg,
     },
-    content: {
-      flexGrow: 1,
-      paddingHorizontal: layout.screenPadding,
-      maxWidth: 440,
-      width: '100%',
-      alignSelf: 'center',
-    },
-    headlineBlock: {
+    header: {
       marginTop: spacing.huge,
-      gap: spacing.sm,
-    },
-    headline: {
-      ...type.display,
-      color: colors.text,
-    },
-    subhead: {
-      ...type.body,
-      color: colors.textSecondary,
-    },
-    form: {
-      marginTop: spacing.xxxl,
-      gap: spacing.xl,
     },
     forgot: {
       alignSelf: 'flex-end',
-      marginTop: spacing.sm,
+      marginTop: spacing.md,
     },
     forgotText: {
       ...type.caption,
       fontFamily: fontFamily.semibold,
       color: colors.textSecondary,
     },
-    errorBox: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.sm,
-      padding: spacing.md,
-      borderRadius: radius.md,
-      backgroundColor: colors.errorMuted,
-    },
-    errorText: {
-      ...type.caption,
-      color: colors.error,
-      flexShrink: 1,
-    },
     footer: {
-      marginTop: 'auto',
-      paddingTop: spacing.huge,
       gap: spacing.lg,
       alignItems: 'center',
     },

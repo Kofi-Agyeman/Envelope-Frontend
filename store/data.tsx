@@ -231,7 +231,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     if (notificationsOn.current) void requestNotificationPermission();
 
     const sub = AppState.addEventListener('change', (nextAppState) => {
-      if (appState.current.match(/inactive|background/) && nextAppState === 'active') {
+      if (appState.current?.match(/inactive|background/) && nextAppState === 'active') {
         void refreshAllRef.current();
       }
       appState.current = nextAppState;

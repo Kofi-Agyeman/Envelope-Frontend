@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import * as Clipboard from 'expo-clipboard';
 import Animated, {
   Easing,
   FadeIn,
@@ -14,12 +15,14 @@ import { DigitalEnvelope } from '@/components/DigitalEnvelope';
 import { Icon } from '@/components/Icon';
 import { MoneySafetyNote } from '@/components/MoneySafetyNote';
 import { PrimaryButton } from '@/components/PrimaryButton';
+import { Badge, InlineAlert } from '@/components/ui';
 import type { Palette } from '@/constants/theme';
 import { useThemedStyles, useTheme } from '@/store/theme';
 import { layout, radius, spacing } from '@/constants/layout';
 import { fontFamily, tabularNums, type } from '@/constants/typography';
 import { formatMoney } from '@/utils/format';
 import { haptics } from '@/utils/haptics';
+import { linkedPhoneFor } from '@/utils/wallet';
 import { useAuth } from '@/store/auth';
 import { useData } from '@/store/data';
 import * as api from '@/services/api';
@@ -44,6 +47,7 @@ export default function CreateEnvelopeScreen() {
   const [phase, setPhase] = useState<Phase>('creating');
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [copied, setCopied] = useState(false);
   const created = useRef<Envelope | null>(null);
   const mounted = useRef(true);
 
@@ -68,6 +72,12 @@ export default function CreateEnvelopeScreen() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 2200);
+    return () => clearTimeout(timer);
+  }, [copied]);
+
   const runCreation = useCallback(async () => {
     // A send is already in flight or already succeeded for this visit.
     if (sending.current || sent.current) return;
@@ -83,16 +93,9 @@ export default function CreateEnvelopeScreen() {
       return;
     }
 
-    const linkedPhone =
-      selectedTelco === 'MTN'
-        ? profile?.mtnPhone
-        : selectedTelco === 'Telecel'
-          ? profile?.telecelPhone
-          : selectedTelco === 'AT'
-            ? profile?.atPhone
-            : null;
+    const linkedPhone = linkedPhoneFor(profile, selectedTelco);
     if (!selectedTelco || !linkedPhone) {
-      setError('Select a linked Mobile Money number in your profile first.');
+      setError('Link a mobile money number in your profile before sending an envelope.');
       setPhase('error');
       return;
     }
@@ -129,7 +132,7 @@ export default function CreateEnvelopeScreen() {
       setError(
         e instanceof ApiError
           ? e.message
-          : "We couldn't create your Envelope. Your money has not been moved.",
+          : "We couldn't create your envelope. Your money has not been moved.",
       );
       setPhase('error');
     }
@@ -155,10 +158,32 @@ export default function CreateEnvelopeScreen() {
     setAttempt((a) => a + 1);
   }, []);
 
-  const handleShare = useCallback(() => {
+  const handleCopy = useCallback(async () => {
+    const envelope = created.current;
+    if (!envelope?.shareUrl) return;
+    await Clipboard.setStringAsync(envelope.shareUrl);
+    haptics.success();
+    setCopied(true);
+  }, []);
+
+  const handleShare = useCallback(async () => {
+    const envelope = created.current;
+    if (!envelope?.shareUrl) return;
+    haptics.medium();
+    const message = `I've sent you an Envelope worth ${formatMoney(envelope.amount)}. Open this link to claim it:\n\n${envelope.shareUrl}`;
+    try {
+      await Share.share(
+        Platform.OS === 'ios' ? { message, url: envelope.shareUrl } : { message },
+        { dialogTitle: 'Share envelope' },
+      );
+    } catch {
+      // User dismissed the share sheet.
+    }
+  }, []);
+
+  const openDetails = useCallback(() => {
     const envelope = created.current;
     if (!envelope) return;
-    haptics.light();
     router.replace(`/envelope/${envelope.id}`);
   }, [router]);
 
@@ -169,15 +194,15 @@ export default function CreateEnvelopeScreen() {
       style={[
         styles.screen,
         {
-          paddingTop: insets.top + spacing.xxxl,
-          paddingBottom: insets.bottom + spacing.xl,
+          paddingTop: insets.top + spacing.xxl,
+          paddingBottom: insets.bottom + spacing.lg,
         },
       ]}
     >
       <View style={styles.center}>
         <View style={styles.envelopeStage}>
           <DigitalEnvelope
-            size={180}
+            size={168}
             state={phase === 'ready' ? 'completed' : phase === 'error' ? 'failed' : 'creating'}
             sealed={phase === 'ready'}
           />
@@ -191,29 +216,47 @@ export default function CreateEnvelopeScreen() {
             </View>
             <Text style={styles.title}>Sealing your envelope</Text>
             <Text style={styles.subtitle}>
-              Preparing a private link for {formatMoney(amount)}.
+              Creating a private link for {formatMoney(amount)}. Don&apos;t close the app.
             </Text>
           </Animated.View>
         ) : null}
 
         {phase === 'ready' ? (
           <Animated.View entering={FadeIn.duration(300)} style={styles.copy}>
-            <View style={styles.successPill}>
-              <Icon name="checkCircle" size={14} color={colors.success} />
-              <Text style={styles.successText}>Envelope created</Text>
-            </View>
+            <Badge label="Envelope created" tone="success" icon="checkCircle" style={styles.centerSelf} />
             <Text style={styles.amount}>{formatMoney(amount)}</Text>
             <Text style={styles.subtitle}>
-              Share the link with anyone. They choose where the money lands.
+              Send the link to the person you are paying. They choose where the money lands.
             </Text>
 
             {envelope ? (
               <Animated.View entering={FadeInDown.delay(120).duration(360)} style={styles.linkCard}>
-                <Icon name="link" size={16} color={colors.textMuted} />
-                <Text style={styles.linkText} numberOfLines={1}>
-                  {envelope.shareUrl.replace(/^https?:\/\//, '')}
-                </Text>
-                <Text style={styles.codeText}>{envelope.code}</Text>
+                <View style={styles.linkTextWrap}>
+                  <Text style={styles.linkLabel}>Claim link · {envelope.code}</Text>
+                  <Text style={styles.linkText} numberOfLines={1}>
+                    {envelope.shareUrl.replace(/^https?:\/\//, '')}
+                  </Text>
+                </View>
+                <Pressable
+                  onPress={handleCopy}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel={copied ? 'Link copied' : 'Copy claim link'}
+                  style={({ pressed }) => [
+                    styles.copyButton,
+                    copied && styles.copyButtonDone,
+                    pressed && { opacity: 0.8 },
+                  ]}
+                >
+                  <Icon
+                    name={copied ? 'check' : 'copy'}
+                    size={15}
+                    color={copied ? colors.success : colors.text}
+                  />
+                  <Text style={[styles.copyText, copied && { color: colors.success }]}>
+                    {copied ? 'Copied' : 'Copy'}
+                  </Text>
+                </Pressable>
               </Animated.View>
             ) : null}
           </Animated.View>
@@ -221,9 +264,13 @@ export default function CreateEnvelopeScreen() {
 
         {phase === 'error' ? (
           <Animated.View entering={FadeIn.duration(260)} style={styles.copy}>
-            <Text style={[styles.eyebrow, { color: colors.error }]}>Not created</Text>
-            <Text style={styles.title}>Something went wrong</Text>
-            <Text style={styles.subtitle}>{error}</Text>
+            <Text style={styles.title}>Envelope not created</Text>
+            <InlineAlert
+              tone="error"
+              message={error ?? 'Something went wrong.'}
+              style={styles.errorAlert}
+            />
+            <Text style={styles.subtitle}>No money has left your wallet.</Text>
           </Animated.View>
         ) : null}
       </View>
@@ -231,25 +278,44 @@ export default function CreateEnvelopeScreen() {
       {phase === 'ready' ? (
         <Animated.View entering={FadeIn.delay(160).duration(300)} style={styles.actions}>
           <PrimaryButton
-            label="Share envelope"
+            label="Share link"
             onPress={handleShare}
             icon={<Icon name="share" size={18} color={colors.onPrimary} strokeWidth={2.1} />}
-            accessibilityHint="Opens the envelope so you can copy or share its link"
+            accessibilityHint="Opens the share sheet with the claim link"
           />
-          <PrimaryButton
-            label="Back to home"
-            variant="ghost"
-            onPress={() => router.replace('/(tabs)')}
-          />
+          <View style={styles.actionRow}>
+            <PrimaryButton
+              label="View envelope"
+              variant="secondary"
+              size="md"
+              onPress={openDetails}
+              style={styles.flex}
+            />
+            <PrimaryButton
+              label="Done"
+              variant="secondary"
+              size="md"
+              onPress={() => router.replace('/(tabs)')}
+              style={styles.flex}
+            />
+          </View>
         </Animated.View>
       ) : null}
 
       {phase === 'error' ? (
         <Animated.View entering={FadeIn.duration(260)} style={styles.actions}>
-          <PrimaryButton label="Try again" onPress={handleRetry} />
+          <PrimaryButton
+            label={error?.startsWith('Link a mobile money') ? 'Go to profile' : 'Try again'}
+            onPress={
+              error?.startsWith('Link a mobile money')
+                ? () => router.replace({ pathname: '/(tabs)/profile', params: { link: '1' } })
+                : handleRetry
+            }
+          />
           <PrimaryButton
             label="Back to home"
             variant="ghost"
+            size="md"
             onPress={() => router.replace('/(tabs)')}
           />
         </Animated.View>
@@ -274,6 +340,8 @@ const createStyles = (colors: Palette) =>
       width: '100%',
       alignSelf: 'center',
     },
+    flex: { flex: 1 },
+    centerSelf: { alignSelf: 'center' },
     center: {
       flex: 1,
       alignItems: 'center',
@@ -282,7 +350,9 @@ const createStyles = (colors: Palette) =>
     envelopeStage: {
       alignItems: 'center',
       justifyContent: 'center',
-      marginBottom: spacing.huge,
+      marginBottom: spacing.xxxl,
+      width: 260,
+      height: 200,
     },
     waitRow: {
       flexDirection: 'row',
@@ -304,20 +374,6 @@ const createStyles = (colors: Palette) =>
       color: colors.text,
       textAlign: 'center',
     },
-    successPill: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-      paddingHorizontal: spacing.md,
-      paddingVertical: 5,
-      borderRadius: radius.pill,
-      backgroundColor: colors.successMuted,
-    },
-    successText: {
-      ...type.caption,
-      fontFamily: fontFamily.semibold,
-      color: colors.success,
-    },
     amount: {
       ...type.numeric,
       ...tabularNums,
@@ -325,37 +381,65 @@ const createStyles = (colors: Palette) =>
       marginTop: spacing.xs,
     },
     subtitle: {
-      ...type.body,
+      ...type.callout,
       color: colors.textSecondary,
       textAlign: 'center',
       maxWidth: 320,
+    },
+    errorAlert: {
+      alignSelf: 'stretch',
+      marginVertical: spacing.sm,
     },
     linkCard: {
       flexDirection: 'row',
       alignItems: 'center',
       alignSelf: 'stretch',
-      gap: spacing.sm,
+      gap: spacing.md,
       marginTop: spacing.lg,
-      paddingHorizontal: spacing.lg,
-      height: 48,
-      borderRadius: radius.md,
+      paddingLeft: spacing.lg,
+      paddingRight: spacing.sm,
+      paddingVertical: spacing.sm + 2,
+      borderRadius: radius.lg,
       backgroundColor: colors.surface,
-      borderWidth: 1,
-      borderColor: colors.border,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: colors.borderStrong,
+    },
+    linkTextWrap: {
+      flex: 1,
+      gap: 2,
+    },
+    linkLabel: {
+      ...type.meta,
+      fontFamily: fontFamily.semibold,
+      color: colors.textMuted,
+      letterSpacing: 0.3,
     },
     linkText: {
       ...type.caption,
-      fontFamily: fontFamily.regular,
-      color: colors.textSecondary,
-      flex: 1,
+      color: colors.text,
     },
-    codeText: {
-      ...type.meta,
+    copyButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      height: 38,
+      paddingHorizontal: spacing.md,
+      borderRadius: radius.sm + 2,
+      backgroundColor: colors.backgroundSecondary,
+    },
+    copyButtonDone: {
+      backgroundColor: colors.successMuted,
+    },
+    copyText: {
+      ...type.caption,
       fontFamily: fontFamily.semibold,
-      letterSpacing: 0.6,
       color: colors.text,
     },
     actions: {
-      gap: spacing.xs,
+      gap: spacing.sm,
+    },
+    actionRow: {
+      flexDirection: 'row',
+      gap: spacing.sm,
     },
   });

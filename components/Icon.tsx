@@ -226,6 +226,31 @@ const PATHS = {
       <Path d="M20.4 3.6 14 20.4l-3.8-6.6-6.6-3.8z" />
     </>
   ),
+  phone: (
+    <>
+      <Rect x="6.6" y="2.8" width="10.8" height="18.4" rx="2.6" />
+      <Path d="M10.6 17.8h2.8" />
+    </>
+  ),
+  mail: (
+    <>
+      <Rect x="3.2" y="5.4" width="17.6" height="13.2" rx="2.6" />
+      <Path d="M3.9 7.2 11.1 12a1.7 1.7 0 0 0 1.8 0l7.2-4.8" />
+    </>
+  ),
+  key: (
+    <>
+      <Circle cx="8.2" cy="15.8" r="4" />
+      <Path d="M11 13 19.6 4.4" />
+      <Path d="M16.6 7.4l2.4 2.4" />
+      <Path d="M14.4 9.6l1.8 1.8" />
+    </>
+  ),
+  hash: (
+    <>
+      <Path d="M9.4 4 7.8 20M16.2 4l-1.6 16M4.6 9h15.2M4 15h15.2" />
+    </>
+  ),
 };
 
 export type IconName = keyof typeof PATHS;

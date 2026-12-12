@@ -1,225 +1,92 @@
-import React, { useCallback, useState } from 'react';
-import {
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import React, { useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
-import { Field } from '@/components/Field';
+import Animated, { FadeIn } from 'react-native-reanimated';
+import { FormHeader, FormScreen } from '@/components/FormScreen';
 import { PrimaryButton } from '@/components/PrimaryButton';
-import { Icon } from '@/components/Icon';
-import { LogoMark } from '@/components/Logo';
+import { ResetRequestForm } from '@/components/ResetRequestForm';
+import { TopBar } from '@/components/ui';
 import type { Palette } from '@/constants/theme';
-import { useThemedStyles, useTheme } from '@/store/theme';
-import { layout, radius, spacing } from '@/constants/layout';
-import { fontFamily, type } from '@/constants/typography';
-import { haptics } from '@/utils/haptics';
+import { useThemedStyles } from '@/store/theme';
+import { spacing } from '@/constants/layout';
+import { fontFamily } from '@/constants/typography';
 import { useAuth } from '@/store/auth';
 
-/** Lenient address-shape check: local part, `@`, and a dot-separated domain. */
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
 export default function ChangePasswordScreen() {
-  const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const router = useRouter();
-  const insets = useSafeAreaInsets();
-  const { forgotPassword } = useAuth();
+  const { profile } = useAuth();
+  const [sentTo, setSentTo] = useState<string | null>(null);
 
-  const [email, setEmail] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [sent, setSent] = useState(false);
-
-  const emailValid = EMAIL_REGEX.test(email.trim());
-
-  const handleSubmit = useCallback(async () => {
-    if (!emailValid || loading || sent) return;
-    setLoading(true);
-    setError(null);
-    try {
-      await forgotPassword({ email: email.trim() });
-      haptics.success();
-      setSent(true);
-    } catch (e) {
-      haptics.error();
-      setError(
-        e instanceof Error
-          ? e.message
-          : "We couldn't send the reset link. Please try again.",
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [email, emailValid, forgotPassword, loading, router, sent]);
+  const goBack = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)/profile'));
 
   return (
-    <KeyboardAvoidingView
-      style={styles.screen}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
-      <ScrollView
-        contentContainerStyle={[
-          styles.content,
-          { paddingTop: insets.top + spacing.lg, paddingBottom: insets.bottom + spacing.xl },
-        ]}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
-        <View style={styles.nav}>
-          <Pressable
-            onPress={() => router.back()}
-            hitSlop={12}
-            accessibilityRole="button"
-            accessibilityLabel="Go back"
-            style={styles.back}
-          >
-            <Icon name="chevronBack" size={20} color={colors.text} />
-          </Pressable>
-          <LogoMark size={30} />
-          <View style={styles.navSpacer} />
-        </View>
-
-        {sent ? (
-          <Animated.View entering={FadeIn.duration(360)} style={styles.headlineBlock}>
-            <Text style={styles.title} accessibilityRole="header">
-              Reset link sent
-            </Text>
-            <Text style={styles.subtitle}>
-              Check your Gmail inbox — open the email and tap the link inside to
-              set a new password.
-            </Text>
+    <FormScreen
+      top={<TopBar title="Password" onBack={goBack} />}
+      footer={
+        sentTo ? (
+          <Animated.View entering={FadeIn.duration(260)}>
+            <PrimaryButton label="Back to profile" onPress={goBack} />
           </Animated.View>
-        ) : (
-          <>
-            <Animated.View entering={FadeIn.duration(360)} style={styles.headlineBlock}>
-              <Text style={styles.title} accessibilityRole="header">
-                Change your password
-              </Text>
-              <Text style={styles.subtitle}>
-                Enter the email on your Envelope account and we will send a
-                reset link to it.
-              </Text>
-            </Animated.View>
-
-            <Animated.View entering={FadeInDown.delay(80).duration(440)} style={styles.form}>
-              <Field
-                label="Email"
-                value={email}
-                onChangeText={setEmail}
-                placeholder="you@example.com"
-                keyboardType="email-address"
-                autoComplete="email"
-                autoCapitalize="none"
-                error={email.length > 0 && !emailValid ? 'Enter a valid email address.' : null}
-                testID="change-password-email"
-              />
-
-              {error ? (
-                <Animated.View entering={FadeIn.duration(200)} style={styles.errorBox}>
-                  <Icon name="alert" size={16} color={colors.error} />
-                  <Text style={styles.errorText}>{error}</Text>
-                </Animated.View>
-              ) : null}
-
-              <PrimaryButton
-                label="Send reset link"
-                onPress={handleSubmit}
-                loading={loading}
-                loadingLabel="Sending…"
-                disabled={!emailValid || loading}
-                accessibilityHint="Sends a password reset link to your email"
-              />
-            </Animated.View>
-          </>
-        )}
-
-      </ScrollView>
-    </KeyboardAvoidingView>
+        ) : undefined
+      }
+    >
+      {sentTo ? (
+        <>
+          <FormHeader
+            icon="mail"
+            iconTone="success"
+            align="center"
+            title="Check your email"
+            style={styles.sentHeader}
+            subtitle={
+              <>
+                We sent a reset link to <Text style={styles.email}>{sentTo}</Text>. Open it to
+                choose a new password. You&apos;ll stay signed in on this device.
+              </>
+            }
+          />
+          <View style={styles.resend}>
+            <PrimaryButton
+              label="Send to a different email"
+              variant="ghost"
+              size="md"
+              onPress={() => setSentTo(null)}
+            />
+          </View>
+        </>
+      ) : (
+        <>
+          <FormHeader
+            icon="key"
+            title="Change your password"
+            subtitle="For your security, we'll email you a link to set a new password."
+            style={styles.header}
+          />
+          <ResetRequestForm
+            onSent={setSentTo}
+            initialEmail={profile?.email ?? ''}
+            testID="change-password-email"
+          />
+        </>
+      )}
+    </FormScreen>
   );
 }
 
 const createStyles = (colors: Palette) =>
   StyleSheet.create({
-    screen: {
-      flex: 1,
-      backgroundColor: colors.background,
+    header: {
+      marginTop: spacing.md,
     },
-    content: {
-      flexGrow: 1,
-      paddingHorizontal: layout.screenPadding,
-      maxWidth: 440,
-      width: '100%',
-      alignSelf: 'center',
+    sentHeader: {
+      marginTop: spacing.huge,
     },
-    nav: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-    },
-    navSpacer: {
-      width: 40,
-    },
-    back: {
-      width: 40,
-      height: 40,
-      borderRadius: radius.md,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: colors.surface,
-      borderWidth: 1,
-      borderColor: colors.border,
-    },
-    headlineBlock: {
-      marginTop: spacing.xxxl,
-      gap: spacing.sm,
-    },
-    title: {
-      ...type.display,
-      color: colors.text,
-    },
-    subtitle: {
-      ...type.body,
-      color: colors.textSecondary,
-    },
-    form: {
-      marginTop: spacing.xxxl,
-      gap: spacing.xl,
-    },
-    errorBox: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.sm,
-      padding: spacing.md,
-      borderRadius: radius.md,
-      backgroundColor: colors.errorMuted,
-    },
-    errorText: {
-      ...type.caption,
-      color: colors.error,
-      flexShrink: 1,
-    },
-    footer: {
-      marginTop: 'auto',
-      paddingTop: spacing.huge,
-      gap: spacing.lg,
-      alignItems: 'center',
-    },
-    footerText: {
-      ...type.caption,
-      fontFamily: fontFamily.regular,
-      color: colors.textSecondary,
-    },
-    footerLink: {
-      ...type.caption,
+    email: {
       fontFamily: fontFamily.semibold,
       color: colors.text,
-      textDecorationLine: 'underline',
+    },
+    resend: {
+      marginTop: spacing.xl,
     },
   });

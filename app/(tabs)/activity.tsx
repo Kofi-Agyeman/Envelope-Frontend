@@ -1,8 +1,9 @@
-import React, { useMemo } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useMemo, useState } from 'react';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { IconName } from '@/components/Icon';
+import { Icon } from '@/components/Icon';
 import { SkeletonCard } from '@/components/Skeleton';
 import {
   EmptyState,
@@ -15,9 +16,10 @@ import {
 import type { Palette, StatusKey } from '@/constants/theme';
 import { useThemedStyles, useTheme } from '@/store/theme';
 import { spacing } from '@/constants/layout';
-import { tabularNums, type } from '@/constants/typography';
+import { fontFamily, tabularNums, type } from '@/constants/typography';
 import { dayLabel, formatMoney, formatTime } from '@/utils/format';
 import { haptics } from '@/utils/haptics';
+import { useAuth } from '@/store/auth';
 import { useData } from '@/store/data';
 import type { ActivityEvent, ActivityEventType } from '@/types';
 
@@ -36,10 +38,12 @@ const META: Record<
 type Group = { label: string; events: ActivityEvent[] };
 
 export default function ActivityScreen() {
+  const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { activity, loadingActivity } = useData();
+  const { activity, loadingActivity, refreshAll } = useData();
+  const [refreshing, setRefreshing] = useState(false);
 
   const groups = useMemo<Group[]>(() => {
     const map = new Map<string, ActivityEvent[]>();
@@ -52,18 +56,30 @@ export default function ActivityScreen() {
     return Array.from(map.entries()).map(([label, events]) => ({ label, events }));
   }, [activity]);
 
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await refreshAll();
+    } finally {
+      setRefreshing(false);
+    }
+  }, [refreshAll]);
+
   return (
     <ScrollView
       style={styles.screen}
       contentContainerStyle={[
         screenContent,
-        { paddingTop: insets.top + spacing.xl, paddingBottom: spacing.xxxl },
+        { paddingTop: insets.top + spacing.lg, paddingBottom: spacing.xxxl },
       ]}
       showsVerticalScrollIndicator={false}
+      refreshControl={
+        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.textMuted} />
+      }
     >
       <ScreenHeader
         title="Activity"
-        subtitle="A timeline of everything that happened to your envelopes."
+        subtitle="What happened to your envelopes, newest first."
       />
 
       {loadingActivity && activity.length === 0 ? (
@@ -82,7 +98,7 @@ export default function ActivityScreen() {
         groups.map((group) => (
           <View key={group.label} style={styles.group}>
             <GroupLabel>{group.label}</GroupLabel>
-            <ListGroup>
+            <ListGroup inset={70}>
               {group.events.map((event) => (
                 <ActivityRow
                   key={event.id}
@@ -110,10 +126,18 @@ function ActivityRow({
   onPress?: () => void;
 }) {
   const { statusColors, colors } = useTheme();
+  const { preferences } = useAuth();
   const styles = useThemedStyles(createStyles);
   const meta = META[event.type];
   const palette = statusColors[meta.status];
   const positive = event.type === 'payment_completed';
+  const muted = event.type === 'envelope_expired' || event.type === 'payment_failed';
+  const amount =
+    event.amount === null
+      ? null
+      : preferences.hideBalance
+        ? 'GH₵ ••••'
+        : formatMoney(event.amount);
 
   return (
     <Pressable
@@ -127,13 +151,13 @@ function ActivityRow({
       }
       disabled={!onPress}
       accessibilityRole={onPress ? 'button' : undefined}
-      accessibilityLabel={`${event.title}, ${event.subtitle}`}
+      accessibilityLabel={`${event.title}, ${event.subtitle}${amount ? `, ${amount}` : ''}, ${formatTime(event.createdAt)}`}
       style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
     >
-      <IconTile icon={meta.icon} size={40} color={palette.fg} background={palette.bg} />
+      <IconTile icon={meta.icon} size={42} color={palette.fg} background={palette.bg} />
 
       <View style={styles.rowBody}>
-        <Text style={styles.rowTitle} numberOfLines={2}>
+        <Text style={styles.rowTitle} numberOfLines={1}>
           {event.title}
         </Text>
         <Text style={styles.rowSubtitle} numberOfLines={1}>
@@ -142,12 +166,23 @@ function ActivityRow({
       </View>
 
       <View style={styles.rowTrailing}>
-        {event.amount !== null ? (
-          <Text style={[styles.rowAmount, positive && { color: colors.success }]}>
-            {formatMoney(event.amount)}
-          </Text>
+        <View style={styles.rowTrailingText}>
+          {amount ? (
+            <Text
+              style={[
+                styles.rowAmount,
+                positive && { color: colors.success },
+                muted && styles.rowAmountMuted,
+              ]}
+            >
+              {amount}
+            </Text>
+          ) : null}
+          <Text style={styles.rowTime}>{formatTime(event.createdAt)}</Text>
+        </View>
+        {onPress ? (
+          <Icon name="chevronForward" size={14} color={colors.textMuted} strokeWidth={2} />
         ) : null}
-        <Text style={styles.rowTime}>{formatTime(event.createdAt)}</Text>
       </View>
     </Pressable>
   );
@@ -174,7 +209,7 @@ const createStyles = (colors: Palette) =>
     },
     rowBody: {
       flex: 1,
-      gap: 2,
+      gap: 3,
     },
     rowTitle: {
       ...type.cardTitle,
@@ -185,16 +220,27 @@ const createStyles = (colors: Palette) =>
       color: colors.textMuted,
     },
     rowTrailing: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.xs,
+    },
+    rowTrailingText: {
       alignItems: 'flex-end',
-      gap: 2,
+      gap: 3,
+    },
+    rowTime: {
+      ...type.meta,
+      ...tabularNums,
+      color: colors.textMuted,
     },
     rowAmount: {
       ...type.cardTitle,
       ...tabularNums,
+      fontFamily: fontFamily.bold,
       color: colors.text,
     },
-    rowTime: {
-      ...type.meta,
+    rowAmountMuted: {
       color: colors.textMuted,
+      textDecorationLine: 'line-through',
     },
   });

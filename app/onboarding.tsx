@@ -2,9 +2,11 @@ import React, { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { DigitalEnvelope } from '@/components/DigitalEnvelope';
 import type { EnvelopeVisualState } from '@/components/DigitalEnvelope';
 import { Icon, type IconName } from '@/components/Icon';
+import { LogoMark } from '@/components/Logo';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import type { Palette } from '@/constants/theme';
 import { useThemedStyles, useTheme } from '@/store/theme';
@@ -24,35 +26,35 @@ type Slide = {
 
 const SLIDES: Slide[] = [
   {
-    step: 'Welcome to Envelope',
+    step: 'Welcome',
     title: 'Send money without asking for their number',
     body: 'No awkward requests. You decide how much, and we handle the rest.',
     state: 'idle',
     sealed: false,
     points: [
-      { icon: 'shield', text: 'Works with your mobile money wallet' },
+      { icon: 'wallet', text: 'Works with your mobile money wallet' },
       { icon: 'lock', text: 'Your recipient’s number stays private' },
     ],
   },
   {
-    step: 'Create an envelope',
+    step: 'Create',
     title: 'Choose an amount and get a private link',
     body: 'Each envelope is sealed with exactly the amount you picked.',
     state: 'waiting',
     sealed: true,
     points: [
       { icon: 'link', text: 'Share the link on WhatsApp, SMS or anywhere' },
-      { icon: 'clock', text: 'Unclaimed envelopes expire after 72 hours' },
+      { icon: 'clock', text: 'Unclaimed envelopes expire on their own' },
     ],
   },
   {
-    step: 'They claim it',
+    step: 'Claim',
     title: 'Money moves only when it is claimed',
-    body: 'The recipient enters their phone number, and only then is the payment sent.',
+    body: 'The recipient opens the link and enters their number. Only then is the payment sent.',
     state: 'completed',
     sealed: true,
     points: [
-      { icon: 'wallet', text: 'Funds stay in your wallet until then' },
+      { icon: 'shield', text: 'Funds stay in your wallet until then' },
       { icon: 'bell', text: 'You are notified the moment it lands' },
     ],
   },
@@ -68,7 +70,7 @@ export default function OnboardingScreen() {
   const [index, setIndex] = useState(0);
   const slide = SLIDES[index];
   const isLast = index === SLIDES.length - 1;
-  const envelopeSize = Math.min(200, width * 0.48, height * 0.22);
+  const envelopeSize = Math.min(188, width * 0.46, height * 0.2);
 
   const finish = useCallback(() => {
     completeOnboarding();
@@ -94,45 +96,49 @@ export default function OnboardingScreen() {
     <View
       style={[
         styles.screen,
-        { paddingTop: insets.top + spacing.lg, paddingBottom: insets.bottom + spacing.xl },
+        { paddingTop: insets.top + spacing.md, paddingBottom: insets.bottom + spacing.lg },
       ]}
     >
       <View style={styles.topRow}>
-        <View style={styles.progress}>
+        <LogoMark size={30} />
+        <View style={styles.progress} accessible accessibilityLabel={`Step ${index + 1} of ${SLIDES.length}`}>
           {SLIDES.map((_, i) => (
-            <View key={i} style={[styles.progressTrack, i <= index && styles.progressActive]} />
+            <View
+              key={i}
+              style={[
+                styles.progressTrack,
+                i === index && styles.progressCurrent,
+                i < index && styles.progressDone,
+              ]}
+            />
           ))}
         </View>
-        {!isLast ? (
-          <Pressable
-            onPress={finish}
-            hitSlop={10}
-            accessibilityRole="button"
-            accessibilityLabel="Skip introduction"
-          >
-            <Text style={styles.skip}>Skip</Text>
-          </Pressable>
-        ) : null}
+        <Pressable
+          onPress={finish}
+          hitSlop={10}
+          accessibilityRole="button"
+          accessibilityLabel="Skip introduction"
+          style={({ pressed }) => [styles.skipWrap, isLast && styles.hidden, pressed && { opacity: 0.6 }]}
+          disabled={isLast}
+        >
+          <Text style={styles.skip}>Skip</Text>
+        </Pressable>
       </View>
 
       <View style={styles.stage}>
-        <View
-          style={[
-            styles.backdrop,
-            { width: envelopeSize * 1.7, height: envelopeSize * 1.7, borderRadius: envelopeSize },
-          ]}
-        />
-        <DigitalEnvelope
-          key={index}
-          size={envelopeSize}
-          state={slide.state}
-          sealed={slide.sealed}
-        />
+        <View style={styles.stagePanel}>
+          <DigitalEnvelope
+            key={index}
+            size={envelopeSize}
+            state={slide.state}
+            sealed={slide.sealed}
+          />
+        </View>
       </View>
 
-      <View style={styles.copy}>
+      <Animated.View key={`copy-${index}`} entering={FadeInDown.duration(320)} style={styles.copy}>
         <Text style={styles.step}>
-          Step {index + 1} of {SLIDES.length} · {slide.step}
+          {index + 1} of {SLIDES.length} · {slide.step}
         </Text>
         <Text style={styles.title} accessibilityRole="header">
           {slide.title}
@@ -141,15 +147,15 @@ export default function OnboardingScreen() {
 
         <View style={styles.points}>
           {slide.points.map((point) => (
-            <View key={point.text} style={styles.point}>
+            <Animated.View key={point.text} entering={FadeIn.delay(120).duration(300)} style={styles.point}>
               <View style={styles.pointIcon}>
-                <Icon name={point.icon} size={15} color={colors.text} />
+                <Icon name={point.icon} size={16} color={colors.text} />
               </View>
               <Text style={styles.pointText}>{point.text}</Text>
-            </View>
+            </Animated.View>
           ))}
         </View>
-      </View>
+      </Animated.View>
 
       <View style={styles.actions}>
         {index > 0 ? (
@@ -183,16 +189,28 @@ const createStyles = (colors: Palette) =>
     progress: {
       flex: 1,
       flexDirection: 'row',
+      justifyContent: 'center',
       gap: 6,
     },
     progressTrack: {
-      flex: 1,
-      height: 4,
-      borderRadius: 2,
-      backgroundColor: colors.border,
+      width: 8,
+      height: 8,
+      borderRadius: 4,
+      backgroundColor: colors.borderStrong,
     },
-    progressActive: {
+    progressCurrent: {
+      width: 24,
       backgroundColor: colors.text,
+    },
+    progressDone: {
+      backgroundColor: colors.textMuted,
+    },
+    skipWrap: {
+      width: 30,
+      alignItems: 'flex-end',
+    },
+    hidden: {
+      opacity: 0,
     },
     skip: {
       ...type.caption,
@@ -201,15 +219,20 @@ const createStyles = (colors: Palette) =>
     },
     stage: {
       flex: 1,
+      justifyContent: 'center',
+      minHeight: 220,
+      paddingVertical: spacing.xl,
+    },
+    stagePanel: {
+      flex: 1,
+      maxHeight: 340,
       alignItems: 'center',
       justifyContent: 'center',
-      minHeight: 200,
-    },
-    backdrop: {
-      position: 'absolute',
+      borderRadius: radius.xxl + 4,
       backgroundColor: colors.surface,
-      borderWidth: 1,
+      borderWidth: StyleSheet.hairlineWidth,
       borderColor: colors.border,
+      overflow: 'hidden',
     },
     copy: {
       gap: spacing.sm,
@@ -230,7 +253,7 @@ const createStyles = (colors: Palette) =>
     },
     points: {
       marginTop: spacing.md,
-      gap: spacing.sm,
+      gap: spacing.sm + 2,
     },
     point: {
       flexDirection: 'row',
@@ -238,16 +261,15 @@ const createStyles = (colors: Palette) =>
       gap: spacing.md,
     },
     pointIcon: {
-      width: 30,
-      height: 30,
-      borderRadius: radius.sm,
+      width: 32,
+      height: 32,
+      borderRadius: 10,
       alignItems: 'center',
       justifyContent: 'center',
       backgroundColor: colors.backgroundSecondary,
     },
     pointText: {
-      ...type.caption,
-      fontFamily: fontFamily.regular,
+      ...type.callout,
       color: colors.text,
       flexShrink: 1,
     },

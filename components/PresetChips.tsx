@@ -21,7 +21,7 @@ export function PresetChips({
 }: Props) {
   const styles = useThemedStyles(createStyles);
   return (
-    <View style={styles.row}>
+    <View style={styles.row} accessibilityRole="radiogroup" accessibilityLabel="Quick amounts">
       {presets.map((preset) => {
         const active = preset === value;
         return (
@@ -31,9 +31,9 @@ export function PresetChips({
               haptics.light();
               onSelect(preset);
             }}
-            accessibilityRole="button"
-            accessibilityState={{ selected: active }}
-            accessibilityLabel={`Set amount to ${currency.code} ${preset}`}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: active }}
+            accessibilityLabel={`${currency.code} ${preset}`}
             style={({ pressed }) => [
               styles.chip,
               active && styles.chipActive,
@@ -60,16 +60,16 @@ const createStyles = (colors: Palette) =>
       alignItems: 'center',
       justifyContent: 'center',
       borderRadius: radius.md,
-      backgroundColor: colors.surface,
+      backgroundColor: colors.backgroundSecondary,
       borderWidth: 1,
-      borderColor: colors.border,
+      borderColor: 'transparent',
     },
     chipActive: {
       backgroundColor: colors.text,
       borderColor: colors.text,
     },
     chipPressed: {
-      backgroundColor: colors.backgroundSecondary,
+      backgroundColor: colors.border,
     },
     label: {
       fontFamily: fontFamily.semibold,
@@ -79,6 +79,7 @@ const createStyles = (colors: Palette) =>
     },
     labelActive: {
       color: colors.background,
+      fontFamily: fontFamily.bold,
     },
   });
 

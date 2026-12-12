@@ -32,6 +32,8 @@ export const layout = {
   minTouchTarget: 44,
   /** Readable column width on tablets and the web. */
   maxContentWidth: 560,
+  /** Narrower column for single-purpose forms (sign in, reset password). */
+  maxFormWidth: 440,
   /** Space reserved under scroll content for the floating tab bar. */
   tabBarClearance: 96,
 } as const;

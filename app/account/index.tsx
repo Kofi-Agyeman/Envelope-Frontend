@@ -11,22 +11,29 @@ import { useRouter } from 'expo-router';
 import { Stack } from 'expo-router/stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeIn } from 'react-native-reanimated';
+import * as Clipboard from 'expo-clipboard';
 import { Icon } from '@/components/Icon';
 import { Skeleton } from '@/components/Skeleton';
+import { TelcoBadge } from '@/components/TelcoBadge';
 import {
+  Avatar,
+  Badge,
   Card,
+  DetailRow,
+  Divider,
   EmptyState,
+  GroupFooter,
   GroupLabel,
-  ListGroup,
-  ListRow,
-  ScreenHeader,
+  IconButton,
+  InlineAlert,
+  TopBar,
   screenContent,
 } from '@/components/ui';
-import type { Palette, TelcoSupport } from '@/constants/theme';
-import { TELCO_COLORS } from '@/constants/theme';
+import type { Palette } from '@/constants/theme';
+import { TELCO_LABELS } from '@/constants/theme';
 import { useThemedStyles, useTheme } from '@/store/theme';
-import { radius, spacing } from '@/constants/layout';
-import { fontFamily, tabularNums, type } from '@/constants/typography';
+import { spacing } from '@/constants/layout';
+import { fontFamily, type } from '@/constants/typography';
 import { formatDateLong, formatTime, maskPhone } from '@/utils/format';
 import { haptics } from '@/utils/haptics';
 import { useAuth } from '@/store/auth';
@@ -57,6 +64,7 @@ export default function AccountScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { token, selectedTelco } = useAuth();
+  const [idCopied, setIdCopied] = useState(false);
 
   const [state, setState] = useState<LoadState>({
     account: null,
@@ -79,6 +87,12 @@ export default function AccountScreen() {
       mounted.current = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (!idCopied) return;
+    const timer = setTimeout(() => setIdCopied(false), 2200);
+    return () => clearTimeout(timer);
+  }, [idCopied]);
 
   const load = useCallback(async (announce: boolean) => {
     const accessToken = tokenRef.current;
@@ -115,64 +129,22 @@ export default function AccountScreen() {
     void load(false);
   }, [load]);
 
+  const copyId = useCallback(async (id: string) => {
+    await Clipboard.setStringAsync(id);
+    haptics.light();
+    setIdCopied(true);
+  }, []);
+
   const goBack = () =>
     router.canGoBack() ? router.back() : router.replace('/(tabs)/profile');
 
-  const nav = (
-    <View style={styles.navRow}>
-      <Pressable
-        onPress={goBack}
-        hitSlop={12}
-        accessibilityRole="button"
-        accessibilityLabel="Go back"
-        style={styles.iconButton}
-      >
-        <Icon name="chevronBack" size={20} color={colors.text} />
-      </Pressable>
-      <Text style={styles.navTitle}>Your account</Text>
-      <Pressable
-        onPress={() => {
-          haptics.light();
-          void load(true);
-        }}
-        hitSlop={12}
-        disabled={state.loading}
-        accessibilityRole="button"
-        accessibilityLabel="Refresh account details"
-        style={[styles.iconButton, state.loading && { opacity: 0.5 }]}
-      >
-        <Icon name="sync" size={18} color={colors.text} />
-      </Pressable>
-    </View>
-  );
-
-  const getTelcoLabel = (telco: TelcoSupport | null | undefined): string => {
-  if (!telco) return 'Mobile Money';
-  switch (telco) {
-    case 'MTN': return 'MTN';
-    case 'Telecel': return 'Telecel';
-    case 'AT': return 'AirtelTigo';
-  }
-};
-
-const getTelcoColor = (telco: TelcoSupport | null | undefined): string => {
-  if (!telco) return colors.primary;
-  return TELCO_COLORS[telco].primary;
-};
-
-const getTelcoOnColor = (telco: TelcoSupport | null | undefined): string => {
-  if (!telco) return colors.onPrimary;
-  return TELCO_COLORS[telco].onPrimary;
-};
-
-const telcoLabel = getTelcoLabel(selectedTelco);
-const telcoColor = getTelcoColor(selectedTelco);
-const telcoOnColor = getTelcoOnColor(selectedTelco);
-const { account } = state;
-const syncedIso = state.syncedAt ? new Date(state.syncedAt).toISOString() : null;
+  const { account } = state;
+  const telco = account?.selectedTelco ?? selectedTelco ?? null;
+  const walletLabel = telco ? TELCO_LABELS[telco].wallet : 'Mobile money';
+  const syncedIso = state.syncedAt ? new Date(state.syncedAt).toISOString() : null;
   const syncedLabel = syncedIso
-    ? `${formatDateLong(syncedIso)} · ${formatTime(syncedIso)}`
-    : '—';
+    ? `${formatDateLong(syncedIso)} at ${formatTime(syncedIso)}`
+    : null;
 
   return (
     <View style={styles.screen}>
@@ -180,7 +152,7 @@ const syncedIso = state.syncedAt ? new Date(state.syncedAt).toISOString() : null
       <ScrollView
         contentContainerStyle={[
           screenContent,
-          { paddingTop: insets.top + spacing.md, paddingBottom: insets.bottom + spacing.huge },
+          { paddingTop: insets.top + spacing.sm, paddingBottom: insets.bottom + spacing.huge },
         ]}
         showsVerticalScrollIndicator={false}
         refreshControl={
@@ -191,126 +163,111 @@ const syncedIso = state.syncedAt ? new Date(state.syncedAt).toISOString() : null
           />
         }
       >
-        {nav}
+        <TopBar
+          title="Personal information"
+          onBack={goBack}
+          trailing={
+            <IconButton
+              icon="sync"
+              onPress={() => void load(true)}
+              disabled={state.loading}
+              accessibilityLabel="Refresh account details"
+            />
+          }
+        />
 
         {state.loading && !account ? (
           <LoadingState />
         ) : !account ? (
-          <View style={styles.section}>
-            <EmptyState
-              icon="alert"
-              title="Couldn't load your account"
-              body={state.error ?? 'Something went wrong.'}
-              actionLabel="Try again"
-              onAction={() => void load(true)}
-            />
-          </View>
+          <EmptyState
+            icon="alert"
+            title="Couldn't load your account"
+            body={state.error ?? 'Something went wrong.'}
+            actionLabel="Try again"
+            actionIcon="sync"
+            onAction={() => void load(true)}
+          />
         ) : (
           <>
             {state.error ? (
-              <Animated.View entering={FadeIn.duration(220)}>
-                <Card style={styles.warnCard}>
-                  <Icon name="alert" size={16} color={colors.warning} />
-                  <Text style={styles.warnText}>
-                    {state.error} Showing the last record we loaded.
-                  </Text>
-                </Card>
-              </Animated.View>
+              <InlineAlert
+                tone="warning"
+                message={`${state.error} Showing the last details we loaded.`}
+                style={styles.warn}
+              />
             ) : null}
 
             <Animated.View entering={FadeIn.duration(320)}>
               <Card style={styles.hero}>
-                <View style={styles.avatar}>
-                  <Text style={styles.avatarText}>{account.initials}</Text>
-                </View>
+                <Avatar initials={account.initials} size={72} />
                 <Text style={styles.name} numberOfLines={2}>
                   {account.fullName || 'Your account'}
                 </Text>
-
                 <View style={styles.pillRow}>
                   <View style={styles.walletPill}>
-                    <View style={[styles.mtnMark, { backgroundColor: telcoColor }]}>
-                      <Text style={[styles.mtnMarkText, { color: telcoOnColor }]}>
-                        {telcoLabel}
-                      </Text>
-                    </View>
+                    {telco ? <TelcoBadge telco={telco} size="sm" /> : null}
                     <Text style={styles.walletText}>{maskPhone(account.phone)}</Text>
                   </View>
-                  <View
-                    style={[
-                      styles.verifyPill,
-                      {
-                        backgroundColor: account.isVerified
-                          ? colors.successMuted
-                          : colors.warningMuted,
-                      },
-                    ]}
-                  >
-                    <Icon
-                      name={account.isVerified ? 'checkCircle' : 'clock'}
-                      size={12}
-                      color={account.isVerified ? colors.success : colors.warning}
-                    />
-                    <Text
-                      style={[
-                        styles.verifyText,
-                        { color: account.isVerified ? colors.success : colors.warning },
-                      ]}
-                    >
-                      {account.isVerified ? 'Verified' : 'Not verified'}
-                    </Text>
-                  </View>
+                  <Badge
+                    label={account.isVerified ? 'Verified' : 'Not verified'}
+                    tone={account.isVerified ? 'success' : 'warning'}
+                    icon={account.isVerified ? 'checkCircle' : 'clock'}
+                    style={styles.centerBadge}
+                  />
                 </View>
               </Card>
             </Animated.View>
 
             <Animated.View entering={FadeIn.delay(80).duration(340)} style={styles.section}>
-              <GroupLabel>Personal details</GroupLabel>
-              <ListGroup>
-                <ListRow icon="profile" title="Full name" value={account.fullName || '—'} />
-                <ListRow icon="wallet" title={`${telcoLabel} number`} value={account.phone || '—'} />
-                <ListRow
-                  icon="document"
-                  title="Email"
-                  subtitle={account.email ?? 'Not added'}
-                />
-                <ListRow
-                  icon="shield"
-                  title="Verification"
+              <GroupLabel>Details</GroupLabel>
+              <Card padded={false}>
+                <DetailRow label="Full name" value={account.fullName || '—'} />
+                <Divider inset={spacing.lg} />
+                <DetailRow label={`${walletLabel} number`} value={account.phone || '—'} />
+                <Divider inset={spacing.lg} />
+                <DetailRow label="Email" value={account.email ?? 'Not added'} />
+                <Divider inset={spacing.lg} />
+                <DetailRow
+                  label="Verification"
                   value={account.isVerified ? 'Verified' : 'Not verified'}
                 />
-              </ListGroup>
+              </Card>
+              {!account.isVerified ? (
+                <GroupFooter>
+                  Verification is confirmed by Envelope. Until then, some limits may apply.
+                </GroupFooter>
+              ) : null}
             </Animated.View>
 
             <Animated.View entering={FadeIn.delay(140).duration(340)} style={styles.section}>
               <GroupLabel>User ID</GroupLabel>
-              <Card>
-                <Text style={styles.idValue} selectable>
+              <Card style={styles.idCard}>
+                <Text style={styles.idValue} selectable numberOfLines={2}>
                   {account.id}
                 </Text>
-                <Text style={styles.idHint}>
-                  The identifier the backend uses for this account. Tap and hold to
-                  copy it.
-                </Text>
+                <Pressable
+                  onPress={() => void copyId(account.id)}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel={idCopied ? 'User ID copied' : 'Copy user ID'}
+                  style={({ pressed }) => [styles.copyChip, pressed && { opacity: 0.7 }]}
+                >
+                  <Icon
+                    name={idCopied ? 'check' : 'copy'}
+                    size={14}
+                    color={idCopied ? colors.success : colors.text}
+                  />
+                  <Text style={[styles.copyText, idCopied && { color: colors.success }]}>
+                    {idCopied ? 'Copied' : 'Copy'}
+                  </Text>
+                </Pressable>
               </Card>
+              <GroupFooter>Support may ask for this ID when helping with your account.</GroupFooter>
             </Animated.View>
 
-            <Animated.View entering={FadeIn.delay(200).duration(340)} style={styles.section}>
-              <GroupLabel>Session</GroupLabel>
-              <ListGroup>
-                <ListRow
-                  icon="lock"
-                  title="Signed in with"
-                  subtitle="This request carries your access token"
-                  value={token ? 'Bearer JWT' : 'No token'}
-                />
-                <ListRow icon="sync" title="Last synced" value={syncedLabel} />
-              </ListGroup>
-              <Text style={styles.sourceNote}>
-                These details are read live from GET /api/users/me with your signed-in
-                token. Pull down to refresh.
-              </Text>
-            </Animated.View>
+            {syncedLabel ? (
+              <Text style={styles.synced}>Updated {syncedLabel} · Pull down to refresh</Text>
+            ) : null}
           </>
         )}
       </ScrollView>
@@ -329,18 +286,15 @@ function LoadingState() {
         <Skeleton width={120} height={12} style={{ marginTop: spacing.md }} />
       </Card>
       <View style={styles.section}>
-        <Skeleton width={110} height={11} />
-        <ListGroup style={{ marginTop: spacing.sm }}>
+        <Skeleton width={80} height={11} />
+        <Card style={{ marginTop: spacing.sm, gap: spacing.lg }}>
           {[0, 1, 2, 3].map((row) => (
             <View key={row} style={styles.skeletonRow}>
-              <Skeleton width={34} height={34} radiusOverride={10} />
-              <View style={styles.skeletonBody}>
-                <Skeleton width={96} height={13} />
-                <Skeleton width={148} height={11} style={{ marginTop: spacing.sm }} />
-              </View>
+              <Skeleton width={96} height={13} />
+              <Skeleton width={120} height={13} />
             </View>
           ))}
-        </ListGroup>
+        </Card>
       </View>
     </>
   );
@@ -366,25 +320,8 @@ const createStyles = (colors: Palette) =>
       flex: 1,
       backgroundColor: colors.background,
     },
-    navRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      marginBottom: spacing.xl,
-    },
-    navTitle: {
-      ...type.cardTitle,
-      color: colors.text,
-    },
-    iconButton: {
-      width: 40,
-      height: 40,
-      borderRadius: radius.md,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: colors.surface,
-      borderWidth: 1,
-      borderColor: colors.border,
+    warn: {
+      marginBottom: spacing.lg,
     },
     section: {
       marginTop: spacing.xxl,
@@ -394,21 +331,8 @@ const createStyles = (colors: Palette) =>
       paddingTop: spacing.xxl,
       paddingBottom: spacing.xxl,
     },
-    avatar: {
-      width: 72,
-      height: 72,
-      borderRadius: 36,
-      backgroundColor: colors.ink,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    avatarText: {
-      fontFamily: fontFamily.semibold,
-      fontSize: 26,
-      color: colors.primary,
-    },
     name: {
-      ...type.sectionTitle,
+      ...type.headline,
       color: colors.text,
       marginTop: spacing.lg,
       textAlign: 'center',
@@ -417,6 +341,7 @@ const createStyles = (colors: Palette) =>
       flexDirection: 'row',
       flexWrap: 'wrap',
       justifyContent: 'center',
+      alignItems: 'center',
       gap: spacing.sm,
       marginTop: spacing.md,
     },
@@ -424,79 +349,54 @@ const createStyles = (colors: Palette) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.sm,
-      paddingLeft: 4,
+      paddingLeft: 3,
       paddingRight: spacing.md,
-      paddingVertical: 5,
-      borderRadius: radius.pill,
+      paddingVertical: 3,
+      borderRadius: 999,
       backgroundColor: colors.backgroundSecondary,
-    },
-    mtnMark: {
-      paddingHorizontal: 6,
-      paddingVertical: 2,
-      borderRadius: radius.pill,
-      backgroundColor: colors.primary,
-    },
-    mtnMarkText: {
-      fontFamily: fontFamily.extrabold,
-      fontSize: 9,
-      letterSpacing: 0.4,
-      color: colors.onPrimary,
     },
     walletText: {
       ...type.meta,
-      fontFamily: fontFamily.medium,
-      color: colors.textSecondary,
-      letterSpacing: 0.5,
-    },
-    verifyPill: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 5,
-      paddingHorizontal: spacing.md,
-      paddingVertical: 5,
-      borderRadius: radius.pill,
-    },
-    verifyText: {
-      ...type.meta,
       fontFamily: fontFamily.semibold,
+      color: colors.textSecondary,
+      letterSpacing: 0.4,
     },
-    warnCard: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.sm,
-      backgroundColor: colors.warningMuted,
-      borderColor: 'transparent',
+    centerBadge: {
+      alignSelf: 'center',
     },
-    warnText: {
-      ...type.meta,
-      color: colors.warning,
-      flex: 1,
-    },
-    sourceNote: {
-      ...type.meta,
-      color: colors.textMuted,
-      marginTop: spacing.md,
-      marginLeft: spacing.xs,
-    },
-    idValue: {
-      ...type.caption,
-      ...tabularNums,
-      fontFamily: fontFamily.medium,
-      color: colors.text,
-    },
-    idHint: {
-      ...type.meta,
-      color: colors.textMuted,
-      marginTop: spacing.xs,
-    },
-    skeletonRow: {
+    idCard: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.md,
-      paddingHorizontal: spacing.lg,
-      paddingVertical: spacing.md,
     },
-    skeletonBody: {
+    idValue: {
+      ...type.caption,
+      fontFamily: fontFamily.medium,
+      color: colors.text,
       flex: 1,
+    },
+    copyChip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      height: 34,
+      paddingHorizontal: spacing.md,
+      borderRadius: 10,
+      backgroundColor: colors.backgroundSecondary,
+    },
+    copyText: {
+      ...type.meta,
+      fontFamily: fontFamily.semibold,
+      color: colors.text,
+    },
+    synced: {
+      ...type.meta,
+      color: colors.textMuted,
+      textAlign: 'center',
+      marginTop: spacing.xxl,
+    },
+    skeletonRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
     },
   });

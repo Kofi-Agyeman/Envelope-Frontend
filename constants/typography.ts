@@ -20,17 +20,25 @@ type TypeStyle = {
  * stay restrained; money is the only thing that is allowed to be large.
  */
 export const type = {
+  /** Large screen titles (Envelopes, Activity, Profile). */
   display: {
     fontFamily: fontFamily.bold,
-    fontSize: 28,
-    lineHeight: 34,
-    letterSpacing: -0.6,
+    fontSize: 30,
+    lineHeight: 36,
+    letterSpacing: -0.8,
   } satisfies TypeStyle,
+  /** Headlines on auth and confirmation screens. */
   title: {
     fontFamily: fontFamily.bold,
-    fontSize: 24,
-    lineHeight: 30,
-    letterSpacing: -0.4,
+    fontSize: 26,
+    lineHeight: 32,
+    letterSpacing: -0.6,
+  } satisfies TypeStyle,
+  headline: {
+    fontFamily: fontFamily.semibold,
+    fontSize: 20,
+    lineHeight: 26,
+    letterSpacing: -0.3,
   } satisfies TypeStyle,
   greeting: {
     fontFamily: fontFamily.semibold,
@@ -45,33 +53,33 @@ export const type = {
   } satisfies TypeStyle,
   balanceValue: {
     fontFamily: fontFamily.bold,
-    fontSize: 32,
-    lineHeight: 38,
-    letterSpacing: -0.8,
+    fontSize: 34,
+    lineHeight: 40,
+    letterSpacing: -1,
   } satisfies TypeStyle,
   overline: {
     fontFamily: fontFamily.semibold,
     fontSize: 11,
     lineHeight: 14,
-    letterSpacing: 0.8,
+    letterSpacing: 0.7,
   } satisfies TypeStyle,
   heroLabel: {
     fontFamily: fontFamily.semibold,
     fontSize: 11,
     lineHeight: 14,
-    letterSpacing: 0.8,
+    letterSpacing: 0.7,
   } satisfies TypeStyle,
   heroAmount: {
     fontFamily: fontFamily.bold,
-    fontSize: 48,
-    lineHeight: 56,
-    letterSpacing: -1.6,
+    fontSize: 52,
+    lineHeight: 60,
+    letterSpacing: -1.8,
   } satisfies TypeStyle,
   amount: {
     fontFamily: fontFamily.bold,
     fontSize: 32,
     lineHeight: 38,
-    letterSpacing: -0.8,
+    letterSpacing: -0.9,
   } satisfies TypeStyle,
   sectionTitle: {
     fontFamily: fontFamily.semibold,
@@ -95,6 +103,11 @@ export const type = {
     fontSize: 15,
     lineHeight: 22,
   } satisfies TypeStyle,
+  callout: {
+    fontFamily: fontFamily.regular,
+    fontSize: 14,
+    lineHeight: 20,
+  } satisfies TypeStyle,
   caption: {
     fontFamily: fontFamily.medium,
     fontSize: 13,
@@ -113,9 +126,9 @@ export const type = {
   } satisfies TypeStyle,
   numeric: {
     fontFamily: fontFamily.bold,
-    fontSize: 40,
-    lineHeight: 46,
-    letterSpacing: -1.2,
+    fontSize: 44,
+    lineHeight: 50,
+    letterSpacing: -1.4,
   } satisfies TypeStyle,
 } as const;
 

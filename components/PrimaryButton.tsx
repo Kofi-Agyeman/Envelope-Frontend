@@ -19,17 +19,20 @@ import { radius, spacing } from '@/constants/layout';
 import { fontFamily, type } from '@/constants/typography';
 import { haptics } from '@/utils/haptics';
 
+type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
+
 type Props = {
   label: string;
   onPress: () => void;
   loading?: boolean;
   disabled?: boolean;
-  variant?: 'primary' | 'secondary' | 'ghost';
-  size?: 'md' | 'lg';
+  variant?: Variant;
+  size?: 'sm' | 'md' | 'lg';
   loadingLabel?: string;
   icon?: React.ReactNode;
   style?: StyleProp<ViewStyle>;
   accessibilityHint?: string;
+  testID?: string;
 };
 
 /**
@@ -48,6 +51,7 @@ export function PrimaryButton({
   icon,
   style,
   accessibilityHint,
+  testID,
 }: Props) {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
@@ -55,7 +59,7 @@ export function PrimaryButton({
   const inactive = disabled || loading;
 
   const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: 1 - pressed.value * 0.02 }],
+    transform: [{ scale: 1 - pressed.value * 0.015 }],
   }));
 
   const handlePress = () => {
@@ -64,15 +68,21 @@ export function PrimaryButton({
     onPress();
   };
 
-  const spinnerColor = variant === 'primary' ? colors.onPrimary : colors.text;
+  const spinnerColor =
+    variant === 'primary'
+      ? colors.onPrimary
+      : variant === 'danger'
+        ? colors.error
+        : colors.text;
 
   return (
     <Animated.View style={[styles.wrap, animatedStyle, style]}>
       <Pressable
+        testID={testID}
         onPress={handlePress}
         disabled={inactive}
         accessibilityRole="button"
-        accessibilityLabel={label}
+        accessibilityLabel={loading && loadingLabel ? loadingLabel : label}
         accessibilityHint={accessibilityHint}
         accessibilityState={{ disabled: inactive, busy: loading }}
         onPressIn={() => {
@@ -84,9 +94,8 @@ export function PrimaryButton({
         style={({ pressed: isPressed }) => [
           styles.base,
           size === 'md' && styles.baseMd,
-          variant === 'primary' && styles.primary,
-          variant === 'secondary' && styles.secondary,
-          variant === 'ghost' && styles.ghost,
+          size === 'sm' && styles.baseSm,
+          styles[variant],
           isPressed && variant === 'primary' && styles.primaryPressed,
           isPressed && variant !== 'primary' && styles.neutralPressed,
           disabled && !loading && variant === 'primary' && styles.primaryDisabled,
@@ -99,9 +108,11 @@ export function PrimaryButton({
             style={[
               styles.label,
               size === 'md' && styles.labelMd,
+              size === 'sm' && styles.labelSm,
               variant === 'primary' && styles.labelPrimary,
               variant === 'secondary' && styles.labelSecondary,
               variant === 'ghost' && styles.labelGhost,
+              variant === 'danger' && styles.labelDanger,
               disabled && !loading && variant === 'primary' && styles.labelDisabled,
             ]}
             numberOfLines={1}
@@ -129,6 +140,12 @@ const createStyles = (colors: Palette) =>
     baseMd: {
       height: 46,
       borderRadius: radius.md,
+      paddingHorizontal: spacing.lg,
+    },
+    baseSm: {
+      height: 38,
+      borderRadius: radius.md - 2,
+      paddingHorizontal: spacing.md + 2,
     },
     primary: {
       backgroundColor: colors.primary,
@@ -147,11 +164,14 @@ const createStyles = (colors: Palette) =>
     ghost: {
       backgroundColor: 'transparent',
     },
+    danger: {
+      backgroundColor: colors.errorMuted,
+    },
     neutralPressed: {
       backgroundColor: colors.backgroundSecondary,
     },
     neutralDisabled: {
-      opacity: 0.5,
+      opacity: 0.45,
     },
     content: {
       flexDirection: 'row',
@@ -166,6 +186,10 @@ const createStyles = (colors: Palette) =>
     labelMd: {
       fontSize: 15,
     },
+    labelSm: {
+      fontSize: 14,
+      lineHeight: 18,
+    },
     labelPrimary: {
       color: colors.onPrimary,
     },
@@ -174,7 +198,10 @@ const createStyles = (colors: Palette) =>
     },
     labelGhost: {
       color: colors.textSecondary,
-      fontFamily: fontFamily.medium,
+      fontFamily: fontFamily.semibold,
+    },
+    labelDanger: {
+      color: colors.error,
     },
     labelDisabled: {
       color: colors.textMuted,

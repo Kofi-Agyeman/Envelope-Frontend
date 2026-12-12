@@ -4,6 +4,7 @@ import { Icon } from '@/components/Icon';
 import { radius, spacing } from '@/constants/layout';
 import { fontFamily, type } from '@/constants/typography';
 import type { Palette } from '@/constants/theme';
+import { TELCO_LABELS } from '@/constants/theme';
 import { useThemedStyles, useTheme } from '@/store/theme';
 
 type Props = {
@@ -12,17 +13,19 @@ type Props = {
 
 /**
  * Standing reminder of Envelope's defining behaviour: creating an envelope
- * does not move money.
+ * does not move money. It names the active network's wallet so the promise is
+ * concrete.
  */
 export function MoneySafetyNote({ compact }: Props) {
-  const { colors } = useTheme();
+  const { colors, telco } = useTheme();
   const styles = useThemedStyles(createStyles);
+  const wallet = telco ? TELCO_LABELS[telco].wallet : 'mobile money';
 
   return (
     <View style={[styles.row, compact && styles.rowCompact]}>
       <Icon name="shield" size={16} color={colors.success} strokeWidth={2} />
       <Text style={styles.text}>
-        Your money stays in your MTN MoMo wallet until the recipient claims it.
+        Your money stays in your {wallet} wallet until the recipient claims it.
       </Text>
     </View>
   );
@@ -35,36 +38,27 @@ export function HeroShell({ children }: { children: React.ReactNode }) {
   return <View style={[styles.shell, shadows.card]}>{children}</View>;
 }
 
-export function HeroLabel({ children }: { children: React.ReactNode }) {
-  const styles = useThemedStyles(createStyles);
-  return <Text style={styles.label}>{children}</Text>;
-}
-
 const createStyles = (colors: Palette) =>
   StyleSheet.create({
     shell: {
       borderRadius: radius.xxl,
       backgroundColor: colors.surface,
-      borderWidth: 1,
+      borderWidth: StyleSheet.hairlineWidth,
       borderColor: colors.border,
-    },
-    label: {
-      ...type.overline,
-      color: colors.textMuted,
-      textTransform: 'uppercase',
     },
     row: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: spacing.sm,
+      gap: spacing.sm + 2,
       paddingHorizontal: spacing.md,
       paddingVertical: spacing.sm + 2,
       borderRadius: radius.md,
-      backgroundColor: colors.successMuted,
+      backgroundColor: colors.backgroundSecondary,
     },
     rowCompact: {
       backgroundColor: 'transparent',
       paddingHorizontal: 0,
+      justifyContent: 'center',
     },
     text: {
       ...type.meta,

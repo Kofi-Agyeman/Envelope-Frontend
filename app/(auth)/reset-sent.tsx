@@ -1,36 +1,27 @@
 import React, { useCallback } from 'react';
-import {
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
-import { PrimaryButton } from '@/components/PrimaryButton';
+import Animated, { FadeInDown } from 'react-native-reanimated';
+import { FormHeader, FormScreen } from '@/components/FormScreen';
 import { Icon } from '@/components/Icon';
-import { LogoMark } from '@/components/Logo';
+import { PrimaryButton } from '@/components/PrimaryButton';
 import type { Palette } from '@/constants/theme';
 import { useThemedStyles, useTheme } from '@/store/theme';
-import { layout, radius, spacing } from '@/constants/layout';
+import { radius, spacing } from '@/constants/layout';
 import { fontFamily, type } from '@/constants/typography';
 import { haptics } from '@/utils/haptics';
 
-type ResetSentParams = {
-  /** Email the reset link was sent to, when the caller passed it along. */
-  email?: string;
-};
+const STEPS = [
+  'Open the email from Envelope',
+  'Tap the reset link inside',
+  'Choose a new password, then sign in',
+];
 
 export default function ResetSentScreen() {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const router = useRouter();
-  const insets = useSafeAreaInsets();
-  const { email } = useLocalSearchParams() as ResetSentParams;
+  const { email } = useLocalSearchParams<{ email?: string }>();
 
   const handleDone = useCallback(() => {
     haptics.light();
@@ -38,87 +29,111 @@ export default function ResetSentScreen() {
   }, [router]);
 
   return (
-    <KeyboardAvoidingView
-      style={styles.screen}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    <FormScreen
+      footer={
+        <View style={styles.actions}>
+          <PrimaryButton
+            label="Back to sign in"
+            onPress={handleDone}
+            accessibilityHint="Returns to the sign-in screen"
+          />
+          <PrimaryButton
+            label="Use a different email"
+            variant="ghost"
+            size="md"
+            onPress={() => router.replace('/(auth)/forgot-password')}
+          />
+        </View>
+      }
     >
-      <ScrollView
-        contentContainerStyle={[
-          styles.content,
-          { paddingTop: insets.top + spacing.xxl, paddingBottom: insets.bottom + spacing.xxl },
-        ]}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
-        <Animated.View entering={FadeIn.duration(360)} style={styles.iconBlock}>
-          <Icon name="envelope" size={48} color={colors.success} />
-        </Animated.View>
-
-        <Animated.View entering={FadeInDown.delay(80).duration(440)} style={styles.headlineBlock}>
-          <Text style={styles.title} accessibilityRole="header">
-            Check your Gmail
-          </Text>
-          <Text style={styles.subtitle}>
+      <FormHeader
+        icon="mail"
+        iconTone="success"
+        align="center"
+        title="Check your email"
+        style={styles.header}
+        subtitle={
+          <>
             We sent a password reset link to{' '}
-            {email ? (
-              <Text style={styles.subtitleEmail}>{email}</Text>
-            ) : (
-              'the email on your account'
-            )}.
-            Open the Gmail app, open the message from Envelope, and tap the
-            reset link inside to set a new password.
-          </Text>
-        </Animated.View>
+            {email ? <Text style={styles.email}>{email}</Text> : 'the email on your account'}.
+          </>
+        }
+      />
 
-        <View style={styles.spacer} />
-
-        <PrimaryButton
-          label="Back to sign in"
-          onPress={handleDone}
-          accessibilityHint="Returns to the sign-in screen"
-        />
-      </ScrollView>
-    </KeyboardAvoidingView>
+      <Animated.View entering={FadeInDown.delay(80).duration(380)} style={styles.steps}>
+        {STEPS.map((step, index) => (
+          <View key={step} style={styles.step}>
+            <View style={styles.stepNumber}>
+              <Text style={styles.stepNumberText}>{index + 1}</Text>
+            </View>
+            <Text style={styles.stepText}>{step}</Text>
+          </View>
+        ))}
+        <View style={styles.tip}>
+          <Icon name="info" size={14} color={colors.textMuted} />
+          <Text style={styles.tipText}>Can&apos;t find it? Check your spam or promotions folder.</Text>
+        </View>
+      </Animated.View>
+    </FormScreen>
   );
 }
 
 const createStyles = (colors: Palette) =>
   StyleSheet.create({
-    screen: {
-      flex: 1,
-      backgroundColor: colors.background,
+    header: {
+      marginTop: spacing.huge + spacing.xl,
     },
-    content: {
-      flexGrow: 1,
-      paddingHorizontal: layout.screenPadding,
-      maxWidth: 440,
-      width: '100%',
-      alignSelf: 'center',
-    },
-    iconBlock: {
-      marginTop: spacing.xxxl,
-      alignItems: 'center',
-    },
-    headlineBlock: {
-      marginTop: spacing.xxl,
-      alignItems: 'center',
-      textAlign: 'center',
-      gap: spacing.sm,
-    },
-    title: {
-      ...type.display,
-      color: colors.text,
-    },
-    subtitle: {
-      ...type.body,
-      color: colors.textSecondary,
-    },
-    subtitleEmail: {
-      ...type.body,
-      color: colors.text,
+    email: {
       fontFamily: fontFamily.semibold,
+      color: colors.text,
     },
-    spacer: {
+    steps: {
+      marginTop: spacing.xxxl,
+      padding: spacing.lg,
+      gap: spacing.md,
+      borderRadius: radius.xl,
+      backgroundColor: colors.surface,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: colors.border,
+    },
+    step: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.md,
+    },
+    stepNumber: {
+      width: 26,
+      height: 26,
+      borderRadius: 13,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: colors.backgroundSecondary,
+    },
+    stepNumberText: {
+      ...type.meta,
+      fontFamily: fontFamily.bold,
+      color: colors.text,
+    },
+    stepText: {
+      ...type.callout,
+      color: colors.text,
       flex: 1,
+    },
+    tip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+      marginTop: spacing.xs,
+      paddingTop: spacing.md,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: colors.border,
+    },
+    tipText: {
+      ...type.meta,
+      color: colors.textMuted,
+      flex: 1,
+    },
+    actions: {
+      gap: spacing.xs,
     },
   });

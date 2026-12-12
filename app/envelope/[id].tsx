@@ -17,7 +17,16 @@ import { DigitalEnvelope } from '@/components/DigitalEnvelope';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { StatusBadge, statusDescription } from '@/components/StatusBadge';
 import { Icon } from '@/components/Icon';
-import { Card, EmptyState, GroupLabel, ListGroup, ListRow, screenContent } from '@/components/ui';
+import {
+  Card,
+  DetailRow,
+  Divider,
+  EmptyState,
+  GroupLabel,
+  InlineAlert,
+  TopBar,
+  screenContent,
+} from '@/components/ui';
 import type { Palette } from '@/constants/theme';
 import { useThemedStyles, useTheme } from '@/store/theme';
 import { radius, spacing } from '@/constants/layout';
@@ -101,8 +110,10 @@ function useNow(intervalMs = 30_000): number {
   return now;
 }
 
+const stamp = (iso: string | null | undefined) => `${formatDateLong(iso)} · ${formatTime(iso)}`;
+
 export default function EnvelopeDetailScreen() {
-  const { colors } = useTheme();
+  const { colors, statusColors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -112,6 +123,7 @@ export default function EnvelopeDetailScreen() {
   const { refreshEnvelopes } = useData();
   const now = useNow();
   const [copied, setCopied] = useState(false);
+  const [codeCopied, setCodeCopied] = useState(false);
 
   const status: EnvelopeStatus = envelope ? effectiveStatus(envelope, now) : 'waiting';
   const expired = status === 'expired' || (!!envelope && isExpired(envelope.expiresAt, now));
@@ -144,6 +156,12 @@ export default function EnvelopeDetailScreen() {
   }, [copied]);
 
   useEffect(() => {
+    if (!codeCopied) return;
+    const timer = setTimeout(() => setCodeCopied(false), 2200);
+    return () => clearTimeout(timer);
+  }, [codeCopied]);
+
+  useEffect(() => {
     if (expired) setCopied(false);
   }, [expired]);
 
@@ -153,6 +171,13 @@ export default function EnvelopeDetailScreen() {
     haptics.success();
     setCopied(true);
   }, [canCopyLink, envelope]);
+
+  const handleCopyCode = useCallback(async () => {
+    if (!envelope) return;
+    await Clipboard.setStringAsync(envelope.code);
+    haptics.light();
+    setCodeCopied(true);
+  }, [envelope]);
 
   const handleShare = useCallback(async () => {
     if (!envelope || !canCopyLink) return;
@@ -171,37 +196,20 @@ export default function EnvelopeDetailScreen() {
   const goBack = () =>
     router.canGoBack() ? router.back() : router.replace('/(tabs)/envelopes');
 
-  const nav = (
-    <View style={styles.navRow}>
-      <Pressable
-        onPress={goBack}
-        hitSlop={12}
-        accessibilityRole="button"
-        accessibilityLabel="Go back"
-        style={styles.iconButton}
-      >
-        <Icon name="chevronBack" size={20} color={colors.text} />
-      </Pressable>
-      <Text style={styles.navTitle}>Envelope details</Text>
-      <View style={styles.navSpacer} />
-    </View>
-  );
-
   if (!envelope) {
     return (
-      <View style={[styles.screen, { paddingTop: insets.top + spacing.md }]}>
+      <View style={[styles.screen, { paddingTop: insets.top + spacing.sm }]}>
+        <Stack.Screen options={{ headerShown: false }} />
         <View style={screenContent}>
-          {nav}
+          <TopBar title="Envelope" onBack={goBack} />
           <View style={styles.notFound}>
             <EmptyState
               icon="envelope"
               title="Envelope not found"
-              body="It may have been removed, or the link is no longer valid."
-            />
-            <PrimaryButton
-              label="Back to envelopes"
-              variant="secondary"
-              onPress={() => router.replace('/(tabs)/envelopes')}
+              body="It may still be syncing, or the link is no longer valid. Pull to refresh your envelopes and try again."
+              actionLabel="Back to envelopes"
+              actionIcon="chevronBack"
+              onAction={() => router.replace('/(tabs)/envelopes')}
             />
           </View>
         </View>
@@ -218,20 +226,22 @@ export default function EnvelopeDetailScreen() {
       <ScrollView
         contentContainerStyle={[
           screenContent,
-          { paddingTop: insets.top + spacing.md, paddingBottom: insets.bottom + spacing.huge },
+          { paddingTop: insets.top + spacing.sm, paddingBottom: insets.bottom + spacing.huge },
         ]}
         showsVerticalScrollIndicator={false}
       >
-        {nav}
+        <TopBar title={`Envelope ${envelope.code}`} onBack={goBack} />
 
-        <Animated.View entering={FadeIn.duration(360)}>
+        <Animated.View entering={FadeIn.duration(320)}>
           <Card style={styles.hero}>
             <DigitalEnvelope
-              size={148}
+              size={132}
               state={visualState(status)}
               sealed={status !== 'expired' && status !== 'failed'}
             />
-            <Text style={styles.amount}>{formatMoney(envelope.amount)}</Text>
+            <Text style={styles.amount} numberOfLines={1} adjustsFontSizeToFit>
+              {formatMoney(envelope.amount)}
+            </Text>
             <View style={styles.badgeRow}>
               <StatusBadge status={status} />
               {showCountdown ? (
@@ -248,72 +258,76 @@ export default function EnvelopeDetailScreen() {
         </Animated.View>
 
         {canCopyLink ? (
-          <Animated.View entering={FadeIn.delay(80).duration(380)} style={styles.section}>
+          <Animated.View entering={FadeIn.delay(80).duration(360)} style={styles.section}>
             <GroupLabel>Claim link</GroupLabel>
             <Card>
-              <View style={styles.linkRow}>
+              <Pressable
+                onPress={handleCopy}
+                accessibilityRole="button"
+                accessibilityLabel={copied ? 'Link copied' : 'Copy claim link'}
+                style={({ pressed }) => [styles.linkField, pressed && styles.linkFieldPressed]}
+              >
                 <Icon name="link" size={16} color={colors.textMuted} />
                 <Text style={styles.linkText} numberOfLines={1}>
                   {envelope.shareUrl.replace(/^https?:\/\//, '')}
                 </Text>
-                <Pressable
+              </Pressable>
+
+              <View style={styles.linkActions}>
+                <PrimaryButton
+                  label={copied ? 'Copied' : 'Copy link'}
+                  variant="secondary"
+                  size="md"
                   onPress={handleCopy}
-                  hitSlop={8}
-                  accessibilityRole="button"
-                  accessibilityLabel={copied ? 'Link copied' : 'Copy envelope link'}
-                  style={({ pressed }) => [
-                    styles.copyButton,
-                    copied && styles.copyButtonDone,
-                    pressed && { opacity: 0.8 },
-                  ]}
-                >
-                  <Icon
-                    name={copied ? 'check' : 'copy'}
-                    size={14}
-                    color={copied ? colors.success : colors.text}
-                  />
-                  <Text style={[styles.copyText, copied && { color: colors.success }]}>
-                    {copied ? 'Copied' : 'Copy'}
-                  </Text>
-                </Pressable>
+                  icon={
+                    <Icon
+                      name={copied ? 'check' : 'copy'}
+                      size={16}
+                      color={copied ? colors.success : colors.text}
+                    />
+                  }
+                  style={styles.flex}
+                />
+                <PrimaryButton
+                  label="Share"
+                  size="md"
+                  onPress={handleShare}
+                  icon={<Icon name="share" size={16} color={colors.onPrimary} strokeWidth={2.1} />}
+                  style={styles.flex}
+                />
               </View>
-              <Text style={styles.linkHint}>
-                Anyone with this link can claim the envelope. Share it only with the person
-                you are paying.
-              </Text>
+
+              <View style={styles.linkNote}>
+                <Icon name="lock" size={14} color={colors.textMuted} />
+                <Text style={styles.linkHint}>
+                  Anyone with this link can claim the envelope. Share it only with the person
+                  you are paying.
+                </Text>
+              </View>
               <Text style={styles.linkExpiry}>
                 {envelope.expiresAt
-                  ? `Link stops working ${formatDateLong(envelope.expiresAt)} · ${formatTime(envelope.expiresAt)}`
-                  : 'Confirming the expiry time for this link.'}
+                  ? `Link stops working ${stamp(envelope.expiresAt)}`
+                  : 'Confirming the expiry time for this link…'}
               </Text>
-              <PrimaryButton
-                label="Share envelope"
-                onPress={handleShare}
-                icon={<Icon name="share" size={18} color={colors.onPrimary} strokeWidth={2.1} />}
-                style={styles.shareButton}
-              />
             </Card>
           </Animated.View>
         ) : null}
 
         {expired ? (
-          <Animated.View entering={FadeIn.delay(80).duration(380)} style={styles.section}>
-            <GroupLabel>Claim link</GroupLabel>
-            <Card>
-              <View style={styles.linkRow}>
-                <Icon name="lock" size={16} color={colors.textMuted} />
-                <Text style={styles.linkText}>Link no longer available</Text>
-              </View>
-              <Text style={styles.linkHint}>
-                {envelope.expiresAt
+          <Animated.View entering={FadeIn.delay(80).duration(360)} style={styles.section}>
+            <InlineAlert
+              tone="info"
+              title="Link no longer available"
+              message={
+                envelope.expiresAt
                   ? `This link expired on ${formatDateLong(envelope.expiresAt)} at ${formatTime(envelope.expiresAt)}, so it can no longer be copied or shared. Nobody claimed it, and the money never left your wallet.`
-                  : 'This link has expired, so it can no longer be copied or shared. Nobody claimed it, and the money never left your wallet.'}
-              </Text>
-            </Card>
+                  : 'This link has expired, so it can no longer be copied or shared. Nobody claimed it, and the money never left your wallet.'
+              }
+            />
           </Animated.View>
         ) : null}
 
-        <Animated.View entering={FadeIn.delay(140).duration(380)} style={styles.section}>
+        <Animated.View entering={FadeIn.delay(140).duration(360)} style={styles.section}>
           <GroupLabel>Progress</GroupLabel>
           <Card style={styles.timelineCard}>
             {STAGES.map((stage, index) => {
@@ -334,7 +348,7 @@ export default function EnvelopeDetailScreen() {
                   : done || completedFinal
                     ? colors.success
                     : active
-                      ? colors.primary
+                      ? statusColors[status].fg
                       : colors.borderStrong;
 
               const labelColor = terminalBlocked
@@ -344,6 +358,7 @@ export default function EnvelopeDetailScreen() {
                   : colors.textMuted;
 
               const filled = done || active || failed || expiredHere;
+              const isLast = index === STAGES.length - 1;
 
               return (
                 <View key={stage.key} style={styles.timelineRow}>
@@ -356,10 +371,14 @@ export default function EnvelopeDetailScreen() {
                       ]}
                     >
                       {done || completedFinal ? (
-                        <Icon name="check" size={10} color="#FFFFFF" strokeWidth={3} />
+                        <Icon name="check" size={11} color="#FFFFFF" strokeWidth={3} />
+                      ) : failed ? (
+                        <Icon name="close" size={10} color="#FFFFFF" strokeWidth={3} />
+                      ) : active && !expiredHere ? (
+                        <View style={styles.timelineDotCore} />
                       ) : null}
                     </View>
-                    {index < STAGES.length - 1 ? (
+                    {!isLast ? (
                       <View
                         style={[
                           styles.timelineLine,
@@ -369,7 +388,7 @@ export default function EnvelopeDetailScreen() {
                     ) : null}
                   </View>
 
-                  <View style={styles.timelineCopy}>
+                  <View style={[styles.timelineCopy, isLast && styles.timelineCopyLast]}>
                     <Text
                       style={[
                         styles.timelineLabel,
@@ -382,14 +401,16 @@ export default function EnvelopeDetailScreen() {
                     {active && !failed && !expiredHere ? (
                       <Text style={styles.timelineMeta}>
                         {completedFinal && envelope.completedAt
-                          ? `${formatDateLong(envelope.completedAt)} · ${formatTime(envelope.completedAt)}`
-                          : 'In progress'}
+                          ? stamp(envelope.completedAt)
+                          : completedFinal
+                            ? 'Paid out'
+                            : 'In progress'}
                       </Text>
                     ) : null}
                     {done ? (
                       <Text style={styles.timelineMeta}>
                         {stageIndex === 0
-                          ? `${formatDateLong(envelope.createdAt)} · ${formatTime(envelope.createdAt)}`
+                          ? stamp(envelope.createdAt)
                           : stage.key === 'claimed' && envelope.claimedAt
                             ? formatTime(envelope.claimedAt)
                             : 'Done'}
@@ -400,7 +421,7 @@ export default function EnvelopeDetailScreen() {
                         The payment could not be completed. No money was moved.
                       </Text>
                     ) : null}
-            {expiredHere ? (
+                    {expiredHere ? (
                       <Text style={styles.timelineMeta}>
                         {envelope.expiresAt
                           ? `Unclaimed before expiry on ${formatDateLong(envelope.expiresAt)} at ${formatTime(envelope.expiresAt)}. No money was moved.`
@@ -414,34 +435,51 @@ export default function EnvelopeDetailScreen() {
           </Card>
         </Animated.View>
 
-        <Animated.View entering={FadeIn.delay(200).duration(380)} style={styles.section}>
+        <Animated.View entering={FadeIn.delay(200).duration(360)} style={styles.section}>
           <GroupLabel>Details</GroupLabel>
-          <ListGroup>
-            <ListRow title="Envelope code" value={envelope.code} />
-            <ListRow
-              title="Created"
-              value={`${formatDateLong(envelope.createdAt)} · ${formatTime(envelope.createdAt)}`}
-            />
-            <ListRow
-              title="Expires"
-              value={
-                envelope.expiresAt
-                  ? `${formatDateLong(envelope.expiresAt)} · ${formatTime(envelope.expiresAt)}`
-                  : 'Not published yet'
+          <Card padded={false}>
+            <DetailRow label="Amount" value={formatMoney(envelope.amount)} emphasis />
+            <Divider inset={spacing.lg} />
+            <DetailRow
+              label="Envelope code"
+              value={envelope.code}
+              trailing={
+                <Pressable
+                  onPress={handleCopyCode}
+                  hitSlop={10}
+                  accessibilityRole="button"
+                  accessibilityLabel={codeCopied ? 'Code copied' : 'Copy envelope code'}
+                >
+                  <Icon
+                    name={codeCopied ? 'check' : 'copy'}
+                    size={15}
+                    color={codeCopied ? colors.success : colors.textMuted}
+                  />
+                </Pressable>
               }
             />
+            <Divider inset={spacing.lg} />
+            <DetailRow label="Created" value={stamp(envelope.createdAt)} />
+            <Divider inset={spacing.lg} />
+            <DetailRow
+              label={expired ? 'Expired' : 'Expires'}
+              value={envelope.expiresAt ? stamp(envelope.expiresAt) : 'Not published yet'}
+            />
             {envelope.recipientName || envelope.recipientPhone ? (
-              <ListRow
-                title="Recipient"
-                value={
-                  envelope.recipientName ??
-                  (envelope.recipientPhone
-                    ? envelope.recipientPhone.replace(/^(\+?\d{3})\d+/, '$1 ••••')
-                    : '—')
-                }
-              />
+              <>
+                <Divider inset={spacing.lg} />
+                <DetailRow
+                  label="Recipient"
+                  value={
+                    envelope.recipientName ??
+                    (envelope.recipientPhone
+                      ? envelope.recipientPhone.replace(/^(\+?\d{3})\d+/, '$1 ••••')
+                      : '—')
+                  }
+                />
+              </>
             ) : null}
-          </ListGroup>
+          </Card>
         </Animated.View>
       </ScrollView>
     </View>
@@ -454,31 +492,9 @@ const createStyles = (colors: Palette) =>
       flex: 1,
       backgroundColor: colors.background,
     },
+    flex: { flex: 1 },
     notFound: {
-      gap: spacing.lg,
-    },
-    navRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      marginBottom: spacing.xl,
-    },
-    navTitle: {
-      ...type.cardTitle,
-      color: colors.text,
-    },
-    navSpacer: {
-      width: 40,
-    },
-    iconButton: {
-      width: 40,
-      height: 40,
-      borderRadius: radius.md,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: colors.surface,
-      borderWidth: 1,
-      borderColor: colors.border,
+      marginTop: spacing.xl,
     },
     hero: {
       alignItems: 'center',
@@ -489,7 +505,7 @@ const createStyles = (colors: Palette) =>
       ...type.numeric,
       ...tabularNums,
       color: colors.text,
-      marginTop: spacing.xl,
+      marginTop: spacing.lg,
     },
     badgeRow: {
       flexDirection: 'row',
@@ -508,67 +524,57 @@ const createStyles = (colors: Palette) =>
     },
     countdownText: {
       ...type.meta,
+      ...tabularNums,
       fontFamily: fontFamily.semibold,
       color: colors.textSecondary,
     },
     statusText: {
-      ...type.caption,
-      fontFamily: fontFamily.regular,
+      ...type.callout,
       color: colors.textSecondary,
       marginTop: spacing.sm,
     },
     section: {
       marginTop: spacing.xxl,
     },
-    linkRow: {
+    linkField: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.sm,
       backgroundColor: colors.backgroundSecondary,
       borderRadius: radius.md,
-      paddingLeft: spacing.md,
-      paddingRight: 6,
+      paddingHorizontal: spacing.md,
       height: 48,
+    },
+    linkFieldPressed: {
+      opacity: 0.75,
     },
     linkText: {
       flex: 1,
       ...type.caption,
-      fontFamily: fontFamily.medium,
       color: colors.text,
     },
-    copyButton: {
+    linkActions: {
       flexDirection: 'row',
-      alignItems: 'center',
-      gap: 5,
-      height: 36,
-      paddingHorizontal: spacing.md,
-      borderRadius: radius.sm,
-      backgroundColor: colors.surface,
-      borderWidth: 1,
-      borderColor: colors.border,
+      gap: spacing.sm,
+      marginTop: spacing.md,
     },
-    copyButtonDone: {
-      backgroundColor: colors.successMuted,
-      borderColor: 'transparent',
-    },
-    copyText: {
-      ...type.meta,
-      fontFamily: fontFamily.semibold,
-      color: colors.text,
+    linkNote: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: spacing.sm,
+      marginTop: spacing.lg,
     },
     linkHint: {
       ...type.meta,
       color: colors.textMuted,
-      marginTop: spacing.md,
+      flex: 1,
     },
     linkExpiry: {
       ...type.meta,
       fontFamily: fontFamily.semibold,
       color: colors.textSecondary,
       marginTop: spacing.sm,
-    },
-    shareButton: {
-      marginTop: spacing.lg,
+      marginLeft: 22,
     },
     timelineCard: {
       paddingVertical: spacing.xl,
@@ -580,15 +586,21 @@ const createStyles = (colors: Palette) =>
     },
     timelineRail: {
       alignItems: 'center',
-      width: 20,
+      width: 22,
     },
     timelineDot: {
-      width: 20,
-      height: 20,
-      borderRadius: 10,
+      width: 22,
+      height: 22,
+      borderRadius: 11,
       borderWidth: 2,
       alignItems: 'center',
       justifyContent: 'center',
+    },
+    timelineDotCore: {
+      width: 8,
+      height: 8,
+      borderRadius: 4,
+      backgroundColor: colors.onPrimary,
     },
     timelineLine: {
       flex: 1,
@@ -603,7 +615,10 @@ const createStyles = (colors: Palette) =>
     timelineCopy: {
       flex: 1,
       paddingBottom: spacing.lg,
-      paddingTop: 1,
+      paddingTop: 2,
+    },
+    timelineCopyLast: {
+      paddingBottom: 0,
     },
     timelineLabel: {
       ...type.bodyMedium,
