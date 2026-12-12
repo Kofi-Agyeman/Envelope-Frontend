@@ -5,6 +5,7 @@ import {
   clearTokens,
   loadTokens,
   saveTokens,
+  getAccessToken,
 } from './tokenManager';
 import type {
   AuthTokens,
@@ -199,13 +200,15 @@ export const authService = {
   },
 
   async addNumber(payload: AddNumPayload): Promise<AddNumResponse> {
+    const token = await getAccessToken();
     return request<AddNumResponse>('/auth/add_num', {
       method: 'POST',
       body: {
         phone_number: payload.phone_number.trim(),
         telco_support: payload.telco_support,
       },
-      retryOnUnauthorized: false,
+      token,
+      retryOnUnauthorized: true,
     });
   },
 

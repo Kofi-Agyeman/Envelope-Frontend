@@ -46,9 +46,9 @@ export const TELCO_LABELS: Record<TelcoSupport, { name: string; short: string; w
 export const TELCO_ORDER: TelcoSupport[] = ['MTN', 'Telecel', 'AT'];
 
 /**
- * Two palettes built on one rule: neutrals carry the interface, the network's
- * brand colour is reserved for the primary action on a screen and for brand
- * marks.
+ * Two palettes built on one rule: neutrals carry the interface, Envelope
+ * yellow is reserved for the primary action on a screen and for brand marks.
+ * Mobile-money networks appear only as their own marks (TelcoBadge).
  *
  * `primary` is a fill colour. Anywhere it would sit on a surface as text or an
  * icon, use `accent`, which is tuned for contrast per scheme (bright yellow on
@@ -154,12 +154,6 @@ export const darkColors: Palette = {
   envelopeOutline: '#47474E',
 };
 
-/** `#RRGGBB` -> `rgba(r, g, b, a)`. */
-const withAlpha = (hex: string, alpha: number) => {
-  const n = parseInt(hex.slice(1), 16);
-  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
-};
-
 export type StatusKey =
   | 'waiting'
   | 'claimed'
@@ -199,24 +193,3 @@ export const makeShadows = (scheme: 'light' | 'dark') => ({
     elevation: 8,
   },
 });
-
-/** Creates a telco-specific palette by overriding brand colors. */
-export const makeTelcoPalette = (
-  base: Palette,
-  telco: TelcoSupport,
-  scheme: 'light' | 'dark' = 'light',
-): Palette => {
-  const tc = TELCO_COLORS[telco];
-  return {
-    ...base,
-    primary: tc.primary,
-    onPrimary: tc.onPrimary,
-    primaryDark: tc.primaryDark,
-    // Brand tints are kept faint on dark surfaces so they never glow.
-    primaryMuted: scheme === 'dark' ? withAlpha(tc.primary, 0.1) : tc.primaryMuted,
-    primaryFaint: scheme === 'dark' ? withAlpha(tc.primary, 0.05) : tc.primaryFaint,
-    // Yellow text needs darkening on white; on dark surfaces the fill colour
-    // itself is readable. Red and green read on both.
-    accent: telco === 'MTN' && scheme === 'dark' ? tc.primary : tc.accent,
-  };
-};

@@ -28,6 +28,8 @@ import {
   screenContent,
 } from '@/components/ui';
 import type { Palette } from '@/constants/theme';
+import { TELCO_LABELS } from '@/constants/theme';
+import { TelcoBadge } from '@/components/TelcoBadge';
 import { useThemedStyles, useTheme } from '@/store/theme';
 import { radius, spacing } from '@/constants/layout';
 import { fontFamily, tabularNums, type } from '@/constants/typography';
@@ -458,6 +460,16 @@ export default function EnvelopeDetailScreen() {
                 </Pressable>
               }
             />
+            {envelope.telco ? (
+              <>
+                <Divider inset={spacing.lg} />
+                <DetailRow
+                  label="Paid from"
+                  value={TELCO_LABELS[envelope.telco].name}
+                  trailing={<TelcoBadge telco={envelope.telco} size="sm" />}
+                />
+              </>
+            ) : null}
             <Divider inset={spacing.lg} />
             <DetailRow label="Created" value={stamp(envelope.createdAt)} />
             <Divider inset={spacing.lg} />

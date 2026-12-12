@@ -67,8 +67,8 @@ export default function HomeScreen() {
   const amountLabel = formatMoney(amount, { decimals: amount % 1 !== 0 });
 
   const linkWallet = useCallback(() => {
-    router.push({ pathname: '/(tabs)/profile', params: { link: '1' } });
-  }, []);
+    router.push(`/add-number/${selectedTelco ?? 'MTN'}`);
+  }, [selectedTelco]);
 
   const openReview = useCallback(() => {
     confirmed.current = false;

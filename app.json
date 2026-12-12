@@ -37,6 +37,8 @@
     "plugins": [
       "expo-router",
       "expo-notifications",
+      "expo-local-authentication",
+      "expo-secure-store",
       "expo-font",
       "expo-status-bar"
     ],

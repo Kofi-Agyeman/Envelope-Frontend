@@ -6,6 +6,7 @@ import { fontFamily, type } from '@/constants/typography';
 import type { Palette } from '@/constants/theme';
 import { TELCO_LABELS } from '@/constants/theme';
 import { useThemedStyles, useTheme } from '@/store/theme';
+import { useAuth } from '@/store/auth';
 
 type Props = {
   compact?: boolean;
@@ -17,7 +18,8 @@ type Props = {
  * concrete.
  */
 export function MoneySafetyNote({ compact }: Props) {
-  const { colors, telco } = useTheme();
+  const { colors } = useTheme();
+  const { selectedTelco: telco } = useAuth();
   const styles = useThemedStyles(createStyles);
   const wallet = telco ? TELCO_LABELS[telco].wallet : 'mobile money';
 

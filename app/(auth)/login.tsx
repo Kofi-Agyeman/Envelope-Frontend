@@ -18,7 +18,14 @@ import { useAuth } from '@/store/auth';
 export default function LoginScreen() {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
-  const { signIn, preferences } = useAuth();
+  const {
+    signIn,
+    preferences,
+    biometricAvailable,
+    biometricEnrolled,
+    biometricSignInEnabled,
+    signInWithBiometrics,
+  } = useAuth();
   const router = useRouter();
 
   const [phone, setPhone] = useState('');
@@ -27,6 +34,10 @@ export default function LoginScreen() {
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [biometricLoading, setBiometricLoading] = useState(false);
+
+  // Offered only when this device can do it and the user turned it on.
+  const showBiometric = biometricAvailable && biometricEnrolled && biometricSignInEnabled;
 
   const phoneError =
     phone.replace(/\D/g, '').length >= 10 ? null : 'Enter your 10-digit phone number.';
@@ -61,6 +72,22 @@ export default function LoginScreen() {
       setLoading(false);
     }
   }, [loading, password, passwordError, phone, phoneError, preferences.hasSeenOnboarding, router, signIn]);
+
+  const handleBiometricSignIn = useCallback(async () => {
+    if (loading || biometricLoading) return;
+    setBiometricLoading(true);
+    setError(null);
+    try {
+      await signInWithBiometrics();
+      haptics.success();
+      router.replace(preferences.hasSeenOnboarding ? '/(tabs)' : '/onboarding');
+    } catch (e) {
+      haptics.error();
+      setError(e instanceof Error ? e.message : 'Biometric sign-in failed. Please try again.');
+    } finally {
+      setBiometricLoading(false);
+    }
+  }, [biometricLoading, loading, preferences.hasSeenOnboarding, router, signInWithBiometrics]);
 
   return (
     <FormScreen
@@ -137,8 +164,22 @@ export default function LoginScreen() {
           onPress={handleSubmit}
           loading={loading}
           loadingLabel="Signing in…"
+          disabled={biometricLoading}
           accessibilityHint="Signs in to your Envelope account"
         />
+
+        {showBiometric ? (
+          <PrimaryButton
+            label="Sign in with Face ID or fingerprint"
+            variant="secondary"
+            onPress={handleBiometricSignIn}
+            loading={biometricLoading}
+            loadingLabel="Waiting for confirmation…"
+            disabled={loading}
+            icon={<Icon name="fingerprint" size={18} color={colors.text} />}
+            testID="login-biometric"
+          />
+        ) : null}
       </FormBody>
     </FormScreen>
   );

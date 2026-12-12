@@ -305,10 +305,10 @@ export default function CreateEnvelopeScreen() {
       {phase === 'error' ? (
         <Animated.View entering={FadeIn.duration(260)} style={styles.actions}>
           <PrimaryButton
-            label={error?.startsWith('Link a mobile money') ? 'Go to profile' : 'Try again'}
+            label={error?.startsWith('Link a mobile money') ? 'Link a number' : 'Try again'}
             onPress={
               error?.startsWith('Link a mobile money')
-                ? () => router.replace({ pathname: '/(tabs)/profile', params: { link: '1' } })
+                ? () => router.replace(`/add-number/${selectedTelco ?? 'MTN'}`)
                 : handleRetry
             }
           />
