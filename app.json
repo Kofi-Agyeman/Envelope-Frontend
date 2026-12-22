@@ -2,7 +2,7 @@
   "expo": {
     "name": "Envelope",
     "slug": "envelope",
-    "version": "2.0.0",
+    "version": "2.0.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "envelope",
@@ -15,8 +15,7 @@
     },
     "android": {
       "package": "app.envelope.sender",
-      "edgeToEdgeEnabled": true,
-      "versionCode": 1,
+      "versionCode": 2,
       "adaptiveIcon": {
         "backgroundColor": "#FFCB05",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -49,7 +48,15 @@
           }
         }
       ],
-      "expo-background-task"
+      "expo-background-task",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "extraProguardRules": "# WorkManager (from expo-background-task) builds its Room database by reflection.\n# Room 2.6 only keeps the class, so R8 full mode strips its constructor and the app\n# crashes on start with NoSuchMethodException: WorkDatabase_Impl.<init>.\n-keep class * extends androidx.room.RoomDatabase { <init>(); }\n-keep class androidx.work.impl.WorkDatabase_Impl { <init>(); }\n-keep class * extends androidx.work.ListenableWorker { public <init>(android.content.Context, androidx.work.WorkerParameters); }"
+          }
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": false
