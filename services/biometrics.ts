@@ -23,17 +23,37 @@ export async function isBiometricEnrolled(): Promise<boolean> {
   }
 }
 
+/**
+ * When the last prompt closed. The device-PIN fallback on Android opens its
+ * own screen, which sends the app to the background and back; the app lock
+ * must not read that as the user leaving and lock again straight away.
+ */
+let promptOpen = false;
+let promptClosedAt = 0;
+
+/** True while a prompt is up, or for a moment after it closes. */
+export function isBiometricPromptActive(): boolean {
+  return promptOpen || Date.now() - promptClosedAt < 1500;
+}
+
 /** Prompts the user for biometric authentication. Returns true on success. */
-export async function authenticateBiometric(): Promise<boolean> {
+export async function authenticateBiometric(
+  promptMessage = 'Unlock Envelope',
+): Promise<boolean> {
+  promptOpen = true;
   try {
     const result = await LocalAuthentication.authenticateAsync({
-      promptMessage: 'Authenticate to sign in to Envelope',
+      promptMessage,
       fallbackLabel: 'Use passcode',
+      cancelLabel: 'Cancel',
       disableDeviceFallback: false,
     });
     return result.success;
   } catch {
     return false;
+  } finally {
+    promptOpen = false;
+    promptClosedAt = Date.now();
   }
 }
 
@@ -81,6 +101,20 @@ export async function clearBiometricCredentials(): Promise<void> {
   } catch {
     // Nothing stored, or no secure storage on this platform.
   }
+}
+
+/**
+ * Turns the biometric lock on for this device. Saved on its own, so it
+ * survives a restart even before any password has been stored for the
+ * sign-in screen.
+ */
+export async function setBiometricEnabled(): Promise<void> {
+  await SecureStore.setItemAsync(ENABLED_KEY, '1');
+}
+
+/** Whether a phone and password are saved for fingerprint sign-in. */
+export async function hasStoredBiometricCredentials(): Promise<boolean> {
+  return (await getStoredBiometricCredentials()) !== null;
 }
 
 /** Returns whether biometrics are currently enabled. */

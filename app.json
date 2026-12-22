@@ -9,11 +9,6 @@
     "userInterfaceStyle": "automatic",
     "backgroundColor": "#0C0E12",
     "newArchEnabled": true,
-    "splash": {
-      "image": "./assets/splash-icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#0C0E12"
-    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "app.envelope.sender"
@@ -40,7 +35,21 @@
       "expo-local-authentication",
       "expo-secure-store",
       "expo-font",
-      "expo-status-bar"
+      "expo-status-bar",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-logo.png",
+          "imageWidth": 100,
+          "resizeMode": "contain",
+          "backgroundColor": "#F4F5F7",
+          "dark": {
+            "image": "./assets/splash-logo.png",
+            "backgroundColor": "#0C0C0E"
+          }
+        }
+      ],
+      "expo-background-task"
     ],
     "experiments": {
       "typedRoutes": false

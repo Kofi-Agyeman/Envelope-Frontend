@@ -1,4 +1,3 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, {
   createContext,
   useCallback,
@@ -11,16 +10,10 @@ import React, {
 import { AppState } from 'react-native';
 import * as api from '@/services/api';
 import { useAuth } from './auth';
-import {
-  notifyEnvelopeCompleted,
-  requestNotificationPermission,
-} from '@/utils/notifications';
+import { requestNotificationPermission } from '@/utils/notifications';
+import { announceCompleted } from '@/services/completedNotifier';
+import { startBackgroundCheck, stopBackgroundCheck } from '@/services/backgroundCheck';
 import type { ActivityEvent, Balance, Envelope } from '@/types';
-
-/** Per-account list of envelope ids that have already been announced. */
-const NOTIFIED_KEY = 'envelope.notified.v1:';
-/** Enough history to never re-announce, without growing forever. */
-const NOTIFIED_LIMIT = 500;
 
 const ACTIVE_STATUSES: Envelope['status'][] = ['waiting', 'claimed', 'processing'];
 const FAST_POLL_MS = 10_000;
@@ -79,55 +72,23 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const appState = useRef(AppState.currentState);
   const hasActive = useRef(false);
 
-  // Notification bookkeeping, loaded once per signed-in account.
-  const notifiedFor = useRef<string | null>(null);
-  const notified = useRef<Set<string>>(new Set());
-  const isFirstSync = useRef(false);
   const notificationsOn = useRef(preferences.pushNotifications);
   notificationsOn.current = preferences.pushNotifications;
 
-  /**
-   * Announces envelopes that became completed since the last time this device
-   * looked. The announced ids are stored per account, so reopening the app
-   * does not replay the whole history. The very first sync on a device only
-   * records what is already there, without notifying.
-   */
-  const announceCompleted = useCallback(
+  /** Announces newly completed envelopes; shared with the background check. */
+  const announce = useCallback(
     async (list: Envelope[]) => {
       if (!profile?.id) return;
-      const key = NOTIFIED_KEY + profile.id;
-
-      if (notifiedFor.current !== key) {
-        const raw = await AsyncStorage.getItem(key).catch(() => null);
-        let ids: string[] = [];
-        try {
-          ids = raw ? (JSON.parse(raw) as string[]) : [];
-        } catch {
-          ids = [];
-        }
-        notified.current = new Set(ids);
-        isFirstSync.current = raw === null;
-        notifiedFor.current = key;
-      }
-
-      const fresh = list.filter(
-        (envelope) => envelope.status === 'completed' && !notified.current.has(envelope.id),
-      );
-      const firstSync = isFirstSync.current;
-      isFirstSync.current = false;
-      if (fresh.length === 0 && !firstSync) return;
-
-      for (const envelope of fresh) notified.current.add(envelope.id);
-      await AsyncStorage.setItem(
-        key,
-        JSON.stringify(Array.from(notified.current).slice(-NOTIFIED_LIMIT)),
-      ).catch(() => undefined);
-
-      if (firstSync || !notificationsOn.current) return;
-      for (const envelope of fresh) void notifyEnvelopeCompleted(envelope);
+      await announceCompleted(profile.id, list, notificationsOn.current);
     },
     [profile?.id],
   );
+
+  // Keep checking for claimed envelopes while the app is closed.
+  useEffect(() => {
+    if (status === 'signed-in') void startBackgroundCheck();
+    else if (status === 'signed-out') void stopBackgroundCheck();
+  }, [status]);
 
   useEffect(() => {
     hasActive.current = envelopes.some((e) => ACTIVE_STATUSES.includes(e.status));
@@ -149,13 +110,13 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     try {
       const server = await api.getEnvelopes(token);
       setEnvelopes((prev) => mergeEnvelopes(server, prev));
-      void announceCompleted(server);
+      void announce(server);
     } catch {
       // Keep previously loaded list.
     } finally {
       setLoadingEnvelopes(false);
     }
-  }, [announceCompleted, token]);
+  }, [announce, token]);
 
   const refreshActivity = useCallback(async () => {
     setLoadingActivity(true);

@@ -154,9 +154,8 @@ export const authService = {
     const body: RegisterRequestBody = {
       full_name: payload.fullName.trim(),
       phone_number: payload.phone.trim(),
-      // `EmailStr | None` -- an empty string would fail validation, so a blank
-      // field is sent as an explicit null.
-      email: email.length > 0 ? email : null,
+      ghanacard_id: payload.ghanaCard.trim().toUpperCase(),
+      email,
       password: payload.password,
     };
 

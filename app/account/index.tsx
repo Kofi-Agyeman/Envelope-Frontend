@@ -208,12 +208,14 @@ export default function AccountScreen() {
                     {telco ? <TelcoBadge telco={telco} size="sm" /> : null}
                     <Text style={styles.walletText}>{maskPhone(account.phone)}</Text>
                   </View>
-                  <Badge
-                    label={account.isVerified ? 'Verified' : 'Not verified'}
-                    tone={account.isVerified ? 'success' : 'warning'}
-                    icon={account.isVerified ? 'checkCircle' : 'clock'}
-                    style={styles.centerBadge}
-                  />
+                  {account.isVerified ? (
+                    <Badge
+                      label="Verified"
+                      tone="success"
+                      icon="checkCircle"
+                      style={styles.centerBadge}
+                    />
+                  ) : null}
                 </View>
               </Card>
             </Animated.View>
@@ -226,17 +228,13 @@ export default function AccountScreen() {
                 <DetailRow label={`${walletLabel} number`} value={account.phone || '—'} />
                 <Divider inset={spacing.lg} />
                 <DetailRow label="Email" value={account.email ?? 'Not added'} />
-                <Divider inset={spacing.lg} />
-                <DetailRow
-                  label="Verification"
-                  value={account.isVerified ? 'Verified' : 'Not verified'}
-                />
+                {account.isVerified ? (
+                  <>
+                    <Divider inset={spacing.lg} />
+                    <DetailRow label="Verification" value="Verified" />
+                  </>
+                ) : null}
               </Card>
-              {!account.isVerified ? (
-                <GroupFooter>
-                  Verification is confirmed by Envelope. Until then, some limits may apply.
-                </GroupFooter>
-              ) : null}
             </Animated.View>
 
             <Animated.View entering={FadeIn.delay(140).duration(340)} style={styles.section}>

@@ -95,10 +95,10 @@ export default function ActivityScreen() {
           body="When a recipient claims an envelope or a payment completes, it shows up here."
         />
       ) : (
-        groups.map((group) => (
+        groups.map((group, groupIndex) => (
           <View key={group.label} style={styles.group}>
             <GroupLabel>{group.label}</GroupLabel>
-            <ListGroup inset={70}>
+            <ListGroup inset={70} animateIn delay={groupIndex * 120}>
               {group.events.map((event) => (
                 <ActivityRow
                   key={event.id}

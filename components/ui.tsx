@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { Icon, type IconName } from '@/components/Icon';
+import { enterUp } from '@/components/motion';
 import { layout, radius, spacing } from '@/constants/layout';
 import { fontFamily, type } from '@/constants/typography';
 import type { Palette } from '@/constants/theme';
@@ -411,22 +412,37 @@ export function ListGroup({
   children,
   style,
   inset = 62,
+  animateIn = false,
+  delay = 0,
 }: {
   children: React.ReactNode;
   style?: StyleProp<ViewStyle>;
   /** Where the hairline between rows starts; aligns with the row text. */
   inset?: number;
+  /** Rows rise in one after another; rows added later (a new filter) do too. */
+  animateIn?: boolean;
+  delay?: number;
 }) {
   const items = React.Children.toArray(children).filter(Boolean);
   const styles = useThemedStyles(createStyles);
   return (
     <Card padded={false} style={[styles.listGroup, style]}>
-      {items.map((child, index) => (
-        <React.Fragment key={index}>
-          {index > 0 ? <View style={[styles.listDivider, { marginLeft: inset }]} /> : null}
-          {child}
-        </React.Fragment>
-      ))}
+      {items.map((child, index) => {
+        const key = React.isValidElement(child) && child.key != null ? child.key : index;
+        const divider =
+          index > 0 ? <View style={[styles.listDivider, { marginLeft: inset }]} /> : null;
+        return animateIn ? (
+          <Animated.View key={key} entering={enterUp(index, delay)}>
+            {divider}
+            {child}
+          </Animated.View>
+        ) : (
+          <React.Fragment key={key}>
+            {divider}
+            {child}
+          </React.Fragment>
+        );
+      })}
     </Card>
   );
 }

@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { RefreshControl, StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeIn } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
+import { enterUp } from '@/components/motion';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AmountSlider } from '@/components/AmountSlider';
 import { AmountDisplay } from '@/components/AmountDisplay';
@@ -114,7 +115,7 @@ export default function HomeScreen() {
           />
         }
       >
-        <Animated.View entering={FadeIn.duration(300)} style={styles.header}>
+        <Animated.View entering={enterUp(0)} style={styles.header}>
           <Avatar
             initials={profile?.initials || 'EN'}
             size={42}
@@ -133,7 +134,7 @@ export default function HomeScreen() {
           />
         </Animated.View>
 
-        <Animated.View entering={FadeIn.delay(60).duration(340)}>
+        <Animated.View entering={enterUp(1)}>
           <BalanceCard
             balance={balance}
             loading={loadingBalance || loadingEnvelopes}
@@ -149,7 +150,7 @@ export default function HomeScreen() {
           />
         </Animated.View>
 
-        <Animated.View entering={FadeIn.delay(120).duration(360)} style={styles.composerWrap}>
+        <Animated.View entering={enterUp(2)} style={styles.composerWrap}>
           <HeroShell>
             <View style={styles.composerHeader}>
               <View style={styles.flex}>
@@ -225,7 +226,7 @@ export default function HomeScreen() {
             body="Envelopes you create appear here, with their status updating in real time."
           />
         ) : (
-          <ListGroup inset={70}>
+          <ListGroup inset={70} animateIn delay={220}>
             {recent.map((envelope) => (
               <EnvelopeCard
                 key={envelope.id}

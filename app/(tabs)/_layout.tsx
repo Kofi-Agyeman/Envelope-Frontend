@@ -1,8 +1,15 @@
 import { Tabs } from 'expo-router/js-tabs';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withSequence,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
 import { Icon, type IconName } from '@/components/Icon';
 import type { Palette } from '@/constants/theme';
 import { layout } from '@/constants/layout';
@@ -17,15 +24,65 @@ const TAB_ICONS: Record<string, IconName> = {
   profile: 'profile',
 };
 
+const PILL_WIDTH = 58;
+
+/** The tab icon, which gives a small spring bounce when its tab is selected. */
+function TabIcon({ name, focused, color }: { name: IconName; focused: boolean; color: string }) {
+  const scale = useSharedValue(1);
+
+  useEffect(() => {
+    if (!focused) return;
+    scale.set(
+      withSequence(
+        withTiming(0.82, { duration: 90 }),
+        withSpring(1, { damping: 8, stiffness: 260, mass: 0.6 }),
+      ),
+    );
+  }, [focused, scale]);
+
+  const animated = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+
+  return (
+    <Animated.View style={animated}>
+      <Icon name={name} size={22} color={color} strokeWidth={focused ? 2.2 : 1.8} />
+    </Animated.View>
+  );
+}
+
 function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTabBarProps) {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
   const bottomPad = Math.max(insets.bottom, Platform.OS === 'ios' ? 6 : 10);
+  const [tabWidth, setTabWidth] = useState(0);
+  const pillX = useSharedValue(0);
+
+  // The highlight glides to the selected tab instead of jumping there.
+  useEffect(() => {
+    if (tabWidth === 0) return;
+    pillX.set(withSpring(state.index * tabWidth, { damping: 18, stiffness: 190, mass: 0.8 }));
+  }, [pillX, state.index, tabWidth]);
+
+  const pillStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: pillX.value }],
+  }));
 
   return (
     <View style={[styles.bar, { paddingBottom: bottomPad }]} accessibilityRole="tablist">
-      <View style={styles.inner}>
+      <View
+        style={styles.inner}
+        onLayout={(e) => {
+          const width = e.nativeEvent.layout.width / state.routes.length;
+          if (tabWidth === 0) pillX.set(state.index * width);
+          setTabWidth(width);
+        }}
+      >
+        {tabWidth > 0 ? (
+          <Animated.View
+            pointerEvents="none"
+            style={[styles.pill, { left: tabWidth / 2 - PILL_WIDTH / 2 }, pillStyle]}
+          />
+        ) : null}
         {state.routes.map((route, index) => {
           const { options } = descriptors[route.key];
           const label =
@@ -54,12 +111,10 @@ function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTabBarProp
               accessibilityState={{ selected: focused }}
               accessibilityLabel={label}
             >
-              <View style={[styles.indicator, focused && styles.indicatorActive]} />
-              <Icon
+              <TabIcon
                 name={icon}
-                size={22}
+                focused={focused}
                 color={focused ? colors.text : colors.textMuted}
-                strokeWidth={focused ? 2.2 : 1.8}
               />
               <Text style={[styles.label, focused && styles.labelActive]}>{label}</Text>
             </Pressable>
@@ -113,17 +168,13 @@ const createStyles = (colors: Palette) =>
     itemPressed: {
       opacity: 0.6,
     },
-    indicator: {
+    pill: {
       position: 'absolute',
-      top: 0,
-      width: 28,
-      height: 3,
-      borderBottomLeftRadius: 3,
-      borderBottomRightRadius: 3,
-      backgroundColor: 'transparent',
-    },
-    indicatorActive: {
-      backgroundColor: colors.primary,
+      top: 5,
+      width: PILL_WIDTH,
+      height: 32,
+      borderRadius: 16,
+      backgroundColor: colors.primaryMuted,
     },
     label: {
       fontFamily: fontFamily.medium,

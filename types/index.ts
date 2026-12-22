@@ -156,7 +156,13 @@ export type AuthTokens = {
 export type RegisterRequestBody = {
   full_name: string;
   phone_number: string;
-  email?: string | null;
+  /** Ghana Card PIN, e.g. GHA-123456789-0. Required by the backend. */
+  ghanacard_id: string;
+  /**
+   * The schema says `EmailStr | None`, but the `users.email` column is NOT
+   * NULL, so an account without one fails on the server. Always sent.
+   */
+  email: string;
   password: string;
 };
 
@@ -250,8 +256,9 @@ export type LoginPayload = {
 export type RegisterPayload = {
   fullName: string;
   phone: string;
-  /** Optional on the wire; sent as `null` when blank. */
   email: string;
+  /** Full Ghana Card PIN, e.g. GHA-123456789-0. */
+  ghanaCard: string;
   password: string;
   confirmPassword: string;
 };

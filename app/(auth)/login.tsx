@@ -23,7 +23,7 @@ export default function LoginScreen() {
     preferences,
     biometricAvailable,
     biometricEnrolled,
-    biometricSignInEnabled,
+    biometricLoginReady,
     signInWithBiometrics,
   } = useAuth();
   const router = useRouter();
@@ -37,7 +37,7 @@ export default function LoginScreen() {
   const [biometricLoading, setBiometricLoading] = useState(false);
 
   // Offered only when this device can do it and the user turned it on.
-  const showBiometric = biometricAvailable && biometricEnrolled && biometricSignInEnabled;
+  const showBiometric = biometricAvailable && biometricEnrolled && biometricLoginReady;
 
   const phoneError =
     phone.replace(/\D/g, '').length >= 10 ? null : 'Enter your 10-digit phone number.';

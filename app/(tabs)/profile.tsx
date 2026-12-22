@@ -114,8 +114,8 @@ export default function ProfileScreen() {
     : !biometricEnrolled
       ? 'Set up Face ID or a fingerprint on this device first'
       : biometricSignInEnabled
-        ? 'Face ID / fingerprint is on'
-        : 'Use Face ID or fingerprint';
+        ? 'Asked every time you open Envelope'
+        : 'Lock Envelope with Face ID or fingerprint';
 
   const handleBiometricToggle = useCallback(
     async (value: boolean) => {
@@ -127,8 +127,8 @@ export default function ProfileScreen() {
       } catch (e) {
         haptics.error();
         notify(
-          'Biometric sign-in',
-          e instanceof Error ? e.message : "We couldn't change biometric sign-in.",
+          'Biometric lock',
+          e instanceof Error ? e.message : "We couldn't change the biometric lock.",
         );
       } finally {
         setBiometricBusy(false);
@@ -207,12 +207,14 @@ export default function ProfileScreen() {
               <Text style={styles.email} numberOfLines={1}>
                 {profile?.email || (profile ? maskPhone(profile.phone) : '')}
               </Text>
-              <Badge
-                label={profile?.isVerified ? 'Verified' : 'Not verified'}
-                tone={profile?.isVerified ? 'success' : 'warning'}
-                icon={profile?.isVerified ? 'checkCircle' : 'clock'}
-                style={styles.verifyBadge}
-              />
+              {profile?.isVerified ? (
+                <Badge
+                  label="Verified"
+                  tone="success"
+                  icon="checkCircle"
+                  style={styles.verifyBadge}
+                />
+              ) : null}
             </View>
             <Icon name="chevronForward" size={18} color={colors.textMuted} />
           </Pressable>
@@ -294,7 +296,7 @@ export default function ProfileScreen() {
         <ListGroup>
           <ListRow
             icon="fingerprint"
-            title="Biometric sign-in"
+            title="Biometric lock"
             subtitle={biometricSubtitle}
             trailing={
               <Switch
@@ -304,7 +306,7 @@ export default function ProfileScreen() {
                 trackColor={{ false: colors.borderStrong, true: colors.success }}
                 thumbColor="#FFFFFF"
                 ios_backgroundColor={colors.borderStrong}
-                accessibilityLabel="Biometric sign-in"
+                accessibilityLabel="Biometric lock"
               />
             }
           />

@@ -2,6 +2,7 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Icon } from '@/components/Icon';
 import { TelcoBadge } from '@/components/TelcoBadge';
+import { useCountUp } from '@/components/motion';
 import { radius, spacing } from '@/constants/layout';
 import { fontFamily, tabularNums, type } from '@/constants/typography';
 import type { Palette } from '@/constants/theme';
@@ -54,6 +55,10 @@ export function BalanceCard({
   const deliveredMeta = `${deliveredCount} ${deliveredCount === 1 ? 'envelope' : 'envelopes'}`;
   const headlineLabel = hasBalance ? 'Available balance' : 'Awaiting claim';
   const headlineValue = hasBalance ? balance.available : openValue;
+  // Figures roll up to their value when they first load or change.
+  const shownHeadline = useCountUp(headlineValue, 1000);
+  const shownOpen = useCountUp(openValue, 1000);
+  const shownDelivered = useCountUp(deliveredValue, 1000);
 
   return (
     <View style={styles.card}>
@@ -117,9 +122,9 @@ export function BalanceCard({
           style={styles.value}
           numberOfLines={1}
           adjustsFontSizeToFit
-          accessibilityLabel={hidden ? `${headlineLabel} hidden` : undefined}
+          accessibilityLabel={hidden ? `${headlineLabel} hidden` : money(headlineValue)}
         >
-          {money(headlineValue)}
+          {money(shownHeadline)}
         </Text>
       )}
       {!hasBalance ? (
@@ -132,13 +137,13 @@ export function BalanceCard({
 
       <View style={styles.footer}>
         {hasBalance ? (
-          <Stat label="Awaiting claim" value={money(openValue)} meta={`${openCount} open`} />
+          <Stat label="Awaiting claim" value={money(shownOpen)} meta={`${openCount} open`} />
         ) : (
-          <Stat label="Delivered" value={money(deliveredValue)} meta={deliveredMeta} />
+          <Stat label="Delivered" value={money(shownDelivered)} meta={deliveredMeta} />
         )}
         <View style={styles.footerDivider} />
         {hasBalance ? (
-          <Stat label="Delivered" value={money(deliveredValue)} meta={deliveredMeta} />
+          <Stat label="Delivered" value={money(shownDelivered)} meta={deliveredMeta} />
         ) : (
           <Stat label="Envelopes sent" value={String(totalCount)} meta="all time" />
         )}

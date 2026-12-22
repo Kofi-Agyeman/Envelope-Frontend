@@ -14,6 +14,7 @@ import Animated, {
 import { DigitalEnvelope } from '@/components/DigitalEnvelope';
 import { Icon } from '@/components/Icon';
 import { MoneySafetyNote } from '@/components/MoneySafetyNote';
+import { PulseRing, SuccessBurst, useCountUp } from '@/components/motion';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { Badge, InlineAlert } from '@/components/ui';
 import type { Palette } from '@/constants/theme';
@@ -188,6 +189,8 @@ export default function CreateEnvelopeScreen() {
   }, [router]);
 
   const envelope = created.current;
+  // The figure counts up from zero as the success state appears.
+  const shownAmount = useCountUp(phase === 'ready' ? amount : 0, 800);
 
   return (
     <View
@@ -201,6 +204,18 @@ export default function CreateEnvelopeScreen() {
     >
       <View style={styles.center}>
         <View style={styles.envelopeStage}>
+          {phase === 'creating' ? (
+            <>
+              <PulseRing size={190} color={colors.textMuted} />
+              <PulseRing size={190} color={colors.textMuted} delay={700} />
+            </>
+          ) : null}
+          {phase === 'ready' ? (
+            <>
+              <PulseRing size={200} color={colors.success} loop={false} />
+              <SuccessBurst colors={[colors.primary, colors.success, colors.text, colors.primary]} />
+            </>
+          ) : null}
           <DigitalEnvelope
             size={168}
             state={phase === 'ready' ? 'completed' : phase === 'error' ? 'failed' : 'creating'}
@@ -224,7 +239,9 @@ export default function CreateEnvelopeScreen() {
         {phase === 'ready' ? (
           <Animated.View entering={FadeIn.duration(300)} style={styles.copy}>
             <Badge label="Envelope created" tone="success" icon="checkCircle" style={styles.centerSelf} />
-            <Text style={styles.amount}>{formatMoney(amount)}</Text>
+            <Text style={styles.amount} accessibilityLabel={formatMoney(amount)}>
+              {formatMoney(shownAmount)}
+            </Text>
             <Text style={styles.subtitle}>
               Send the link to the person you are paying. They choose where the money lands.
             </Text>

@@ -8,6 +8,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { AppState } from 'react-native';
 import { authService, type AuthSession } from '@/services/auth';
 import { request } from '@/services/http';
 import {
@@ -23,6 +24,9 @@ import {
   getStoredBiometricCredentials,
   clearBiometricCredentials,
   isBiometricEnabled,
+  setBiometricEnabled,
+  hasStoredBiometricCredentials,
+  isBiometricPromptActive,
 } from '@/services/biometrics';
 import type {
   ForgotPasswordPayload,
@@ -36,7 +40,23 @@ import type {
 import type { UserPreferences } from '@/types';
 import { profileFromWire } from '@/services/auth';
 
-const PREFS_KEY = 'envelope.preferences';
+export const PREFS_KEY = 'envelope.preferences';
+
+/**
+ * Coming back within this window (a share sheet, a permission dialog) does not
+ * ask again. Anything longer counts as entering the app.
+ */
+const LOCK_GRACE_MS = 5_000;
+
+/** The lock only applies when the device can actually answer the prompt. */
+async function biometricLockOn(): Promise<boolean> {
+  const [hardware, enrolled, enabled] = await Promise.all([
+    hasBiometricHardware(),
+    isBiometricEnrolled(),
+    isBiometricEnabled(),
+  ]);
+  return hardware && enrolled && enabled;
+}
 
 export const defaultPreferences: UserPreferences = {
   hideBalance: false,
@@ -59,6 +79,12 @@ type AuthState = {
   biometricEnrolled: boolean;
   /** Whether biometric sign-in is currently enabled for this account */
   biometricSignInEnabled: boolean;
+  /** A phone and password are saved, so the sign-in screen can offer biometrics. */
+  biometricLoginReady: boolean;
+  /** Signed in, but the biometric lock is up and the app is hidden behind it. */
+  locked: boolean;
+  /** Prompts for Face ID or a fingerprint; resolves true once unlocked. */
+  unlock: () => Promise<boolean>;
   signIn: (payload: LoginPayload) => Promise<void>;
   signInWithBiometrics: () => Promise<void>;
   signUp: (payload: RegisterPayload) => Promise<void>;
@@ -86,6 +112,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [biometricAvailable, setBiometricAvailable] = useState(false);
   const [biometricEnrolled, setBiometricEnrolled] = useState(false);
   const [biometricSignInEnabled, setBiometricSignInEnabled] = useState(false);
+  const [biometricLoginReady, setBiometricLoginReady] = useState(false);
+  const [locked, setLocked] = useState(false);
 
   // The boot restore below is async. If the user signs in or signs up while it
   // is still awaiting storage, its result is stale and must not overwrite the
@@ -96,9 +124,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     let active = true;
     (async () => {
       try {
-        const [session, prefsRaw] = await Promise.all([
+        const [session, prefsRaw, lockOn] = await Promise.all([
           authService.restoreSession(),
           AsyncStorage.getItem(PREFS_KEY),
+          biometricLockOn(),
         ]);
         if (!active) return;
         if (prefsRaw) {
@@ -110,6 +139,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
         if (settled.current) return;
         if (session) {
+          // Opening the app with a saved session: hide it until unlocked.
+          if (lockOn) setLocked(true);
           setProfile(session.profile);
           setToken(session.tokens.accessToken);
           setStatus('signed-in');
@@ -139,8 +170,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (!active) return;
       setBiometricAvailable(hw);
       setBiometricEnrolled(enrolled);
-      const enabled = await isBiometricEnabled();
+      const [enabled, saved] = await Promise.all([
+        isBiometricEnabled(),
+        hasStoredBiometricCredentials(),
+      ]);
+      if (!active) return;
       setBiometricSignInEnabled(enabled);
+      setBiometricLoginReady(saved);
     })();
     return () => {
       active = false;
@@ -149,6 +185,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const applySession = useCallback((session: AuthSession) => {
     settled.current = true;
+    setLocked(false);
     setProfile(session.profile);
     setToken(session.tokens.accessToken);
     setStatus('signed-in');
@@ -161,6 +198,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     () =>
       onSessionExpired(() => {
         void authService.logout().finally(() => {
+          setLocked(false);
           setProfile(null);
           setToken(null);
           setStatus('signed-out');
@@ -183,7 +221,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       applySession(session);
       // If biometrics are enabled, store credentials for future biometric sign-in.
       if (biometricSignInEnabled) {
-        await storeBiometricCredentials(payload.phone, payload.password).catch(() => {});
+        await storeBiometricCredentials(payload.phone, payload.password)
+          .then(() => setBiometricLoginReady(true))
+          .catch(() => {});
       }
     },
     [applySession, biometricSignInEnabled],
@@ -191,8 +231,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signInWithBiometrics = useCallback(async () => {
     const stored = await getStoredBiometricCredentials();
-    if (!stored) throw new Error('No biometric credentials stored.');
-    const ok = await authenticateBiometric();
+    if (!stored) throw new Error('Sign in with your password once to use biometrics here.');
+    const ok = await authenticateBiometric('Sign in to Envelope');
     if (!ok) throw new Error('Biometric authentication failed.');
     await signIn({ phone: stored.phone, password: stored.password });
   }, [signIn]);
@@ -209,14 +249,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     setBiometricSignInEnabled(enabled);
     if (enabled) {
-      // Prompt once to confirm the user wants to store credentials.
-      const ok = await authenticateBiometric();
+      // Prove it works before relying on it to open the app.
+      const ok = await authenticateBiometric('Turn on biometric lock');
       if (!ok) {
         setBiometricSignInEnabled(false);
         throw new Error('Biometric authentication failed.');
       }
+      try {
+        await setBiometricEnabled();
+      } catch {
+        setBiometricSignInEnabled(false);
+        throw new Error("We couldn't save this setting on your device.");
+      }
     } else {
       await clearBiometricCredentials();
+      setBiometricLoginReady(false);
+      setLocked(false);
     }
   }, [biometricAvailable]);
 
@@ -270,10 +318,54 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signOut = useCallback(async () => {
     await authService.logout();
     await clearBiometricCredentials();
+    setLocked(false);
     setProfile(null);
     setToken(null);
     setStatus('signed-out');
     setBiometricSignInEnabled(false);
+    setBiometricLoginReady(false);
+  }, []);
+
+  const unlock = useCallback(async () => {
+    const ok = await authenticateBiometric('Unlock Envelope');
+    if (ok) setLocked(false);
+    return ok;
+  }, []);
+
+  // The AppState listener below is subscribed once; it reads these.
+  const lockArmed = useRef(false);
+  const lockedNow = useRef(false);
+  const lockEnabled = biometricSignInEnabled && biometricAvailable && biometricEnrolled;
+  useEffect(() => {
+    lockArmed.current = status === 'signed-in' && lockEnabled;
+  }, [status, lockEnabled]);
+  useEffect(() => {
+    lockedNow.current = locked;
+  }, [locked]);
+
+  /**
+   * Lock as the app leaves, so the app switcher shows the lock screen rather
+   * than balances. A quick return (inside the grace window) lifts it again
+   * without asking, but only if it was this departure that locked it.
+   */
+  useEffect(() => {
+    let leftAt: number | null = null;
+    let lockedByLeaving = false;
+    const sub = AppState.addEventListener('change', (next) => {
+      if (next === 'background') {
+        if (!lockArmed.current || isBiometricPromptActive() || leftAt !== null) return;
+        leftAt = Date.now();
+        lockedByLeaving = !lockedNow.current;
+        setLocked(true);
+      } else if (next === 'active') {
+        if (leftAt === null) return;
+        const away = Date.now() - leftAt;
+        leftAt = null;
+        if (lockedByLeaving && away < LOCK_GRACE_MS) setLocked(false);
+        lockedByLeaving = false;
+      }
+    });
+    return () => sub.remove();
   }, []);
 
   const setPreference = useCallback(
@@ -307,6 +399,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       biometricAvailable,
       biometricEnrolled,
       biometricSignInEnabled,
+      biometricLoginReady,
+      locked,
+      unlock,
       signIn,
       signInWithBiometrics,
       signUp,
@@ -327,6 +422,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       biometricAvailable,
       biometricEnrolled,
       biometricSignInEnabled,
+      biometricLoginReady,
+      locked,
+      unlock,
       signIn,
       signInWithBiometrics,
       signUp,

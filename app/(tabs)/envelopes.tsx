@@ -2,7 +2,8 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Animated, { FadeIn } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
+import { enterUp, useCountUp } from '@/components/motion';
 import { EnvelopeCard } from '@/components/EnvelopeCard';
 import { SkeletonCard } from '@/components/Skeleton';
 import {
@@ -73,6 +74,8 @@ export default function EnvelopesScreen() {
   const completedValue = groups.completed.reduce((sum, e) => sum + e.amount, 0);
   const hide = preferences.hideBalance;
   const money = (v: number) => (hide ? 'GH₵ ••••' : formatMoney(v));
+  const shownActive = useCountUp(activeValue);
+  const shownCompleted = useCountUp(completedValue);
 
   const goCreate = () => router.push('/(tabs)');
 
@@ -111,13 +114,13 @@ export default function EnvelopesScreen() {
         }
       />
 
-      <Animated.View entering={FadeIn.duration(320)}>
+      <Animated.View entering={enterUp(0)}>
         <Card style={styles.summary}>
           <View style={styles.summaryTop}>
             <View style={styles.flex}>
               <Text style={styles.summaryLabel}>Awaiting claim</Text>
               <Text style={styles.summaryValue} numberOfLines={1} adjustsFontSizeToFit>
-                {money(activeValue)}
+                {money(shownActive)}
               </Text>
             </View>
           </View>
@@ -129,7 +132,7 @@ export default function EnvelopesScreen() {
           <View style={styles.summaryDivider} />
           <View style={styles.summaryRow}>
             <SummaryStat label="Open" value={String(groups.active.length)} dot={statusColors.waiting.fg} />
-            <SummaryStat label="Delivered" value={money(completedValue)} dot={colors.success} />
+            <SummaryStat label="Delivered" value={money(shownCompleted)} dot={colors.success} />
             <SummaryStat label="Total sent" value={String(envelopes.length)} dot={colors.textMuted} />
           </View>
         </Card>
@@ -163,7 +166,7 @@ export default function EnvelopesScreen() {
           onAction={filter === 'all' ? goCreate : undefined}
         />
       ) : (
-        <ListGroup inset={70}>
+        <ListGroup inset={70} animateIn delay={120}>
           {filtered.map((envelope) => (
             <EnvelopeCard
               key={envelope.id}

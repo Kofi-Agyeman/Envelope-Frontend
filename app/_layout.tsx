@@ -11,6 +11,7 @@ import { View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useFonts } from 'expo-font';
+import * as SplashScreen from 'expo-splash-screen';
 import {
   Inter_400Regular,
   Inter_500Medium,
@@ -23,6 +24,17 @@ import { ThemeProvider, useTheme } from '@/store/theme';
 import { AuthProvider, useAuth } from '@/store/auth';
 import { DataProvider } from '@/store/data';
 import { setHapticsEnabled } from '@/utils/haptics';
+import { IntroSplash } from '@/components/IntroSplash';
+import { AppLock } from '@/components/AppLock';
+
+// Keep the native splash up until the intro animation has drawn its first
+// frame (it starts from the same picture), instead of flashing a blank screen
+// while fonts load.
+SplashScreen.preventAutoHideAsync().catch(() => {});
+
+// Once per launch. The root layout can mount again (signing in rebuilds the
+// navigator tree), and that must not replay the intro.
+let introPlayed = false;
 
 const animations = {
   headerShown: false,
@@ -155,8 +167,22 @@ export default function RootLayout() {
     Inter_800ExtraBold,
     Inter_900Black,
   });
+  const [introVisible, setIntroVisible] = React.useState(() => !introPlayed);
+  const endIntro = React.useCallback(() => setIntroVisible(false), []);
+  const ready = fontsLoaded || !!fontError;
 
-  if (!fontsLoaded && !fontError) return null;
+  React.useEffect(() => {
+    if (ready) introPlayed = true;
+  }, [ready]);
+
+  // Safety net: never leave the native splash up if the intro cannot draw.
+  React.useEffect(() => {
+    if (!ready) return;
+    const timer = setTimeout(() => SplashScreen.hide(), 3000);
+    return () => clearTimeout(timer);
+  }, [ready]);
+
+  if (!ready) return null;
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
@@ -166,7 +192,9 @@ export default function RootLayout() {
             <DataProvider>
               <RootNavigator />
             </DataProvider>
+            <AppLock deferPrompt={introVisible} />
           </AuthProvider>
+          {introVisible ? <IntroSplash onDone={endIntro} /> : null}
         </ThemeProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
