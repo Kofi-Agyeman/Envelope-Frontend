@@ -17,15 +17,41 @@ const PATHS = {
       <Path d="M3.9 7.2 11.1 12a1.7 1.7 0 0 0 1.8 0l7.2-4.8" />
     </>
   ),
+  /** Envelope carrying a link, for the Envelopes tab. */
+  envelopeLink: (
+    <>
+      <Path d="M20.8 10.4V8A2.6 2.6 0 0 0 18.2 5.4H5.8A2.6 2.6 0 0 0 3.2 8v8a2.6 2.6 0 0 0 2.6 2.6h5" />
+      <Path d="M3.9 7.2 11.1 12a1.7 1.7 0 0 0 1.8 0l7.2-4.8" />
+      <Path d="M17 17.2l1.5-1.5a1.7 1.7 0 0 1 2.4 2.4L19.4 19.6" />
+      <Path d="M18.3 16.9l-1.5 1.5" />
+      <Path d="M18 18.2 16.5 19.7a1.7 1.7 0 0 1-2.4-2.4l1.5-1.5" />
+    </>
+  ),
+  /** Clock with a counter-clockwise arrow. */
   activity: (
     <>
-      <Polyline points="3 12.4 7.6 12.4 10.2 6.6 13.8 17.4 16.4 12.4 21 12.4" />
+      <Path d="M4.1 9.7A8.3 8.3 0 1 1 3.7 12.7" />
+      <Polyline points="3.2 5.2 3.9 9.9 8.5 9.2" />
+      <Polyline points="12 7.8 12 12.2 15.2 14" />
     </>
   ),
   profile: (
     <>
       <Circle cx="12" cy="8.4" r="3.9" />
       <Path d="M4.8 20.2a7.6 7.6 0 0 1 14.4 0" />
+    </>
+  ),
+  profileCircle: (
+    <>
+      <Circle cx="12" cy="12" r="8.8" />
+      <Circle cx="12" cy="10" r="2.9" />
+      <Path d="M6.4 18.7a6.2 6.2 0 0 1 11.2 0" />
+    </>
+  ),
+  backspace: (
+    <>
+      <Path d="M9 5.6h9.2a2.4 2.4 0 0 1 2.4 2.4v8a2.4 2.4 0 0 1-2.4 2.4H9L3.2 12z" />
+      <Path d="M11.4 9.6l4.8 4.8M16.2 9.6l-4.8 4.8" />
     </>
   ),
   wallet: (

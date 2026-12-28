@@ -131,20 +131,20 @@ const createStyles = (colors: Palette) =>
       alignSelf: 'stretch',
     },
     base: {
-      height: 54,
-      borderRadius: radius.lg,
+      height: 50,
+      borderRadius: radius.pill,
       alignItems: 'center',
       justifyContent: 'center',
       paddingHorizontal: spacing.xl,
     },
     baseMd: {
-      height: 46,
-      borderRadius: radius.md,
+      height: 44,
+      borderRadius: radius.pill,
       paddingHorizontal: spacing.lg,
     },
     baseSm: {
-      height: 38,
-      borderRadius: radius.md - 2,
+      height: 36,
+      borderRadius: radius.pill,
       paddingHorizontal: spacing.md + 2,
     },
     primary: {
@@ -184,10 +184,10 @@ const createStyles = (colors: Palette) =>
       color: colors.onPrimary,
     },
     labelMd: {
-      fontSize: 15,
+      fontSize: 14,
     },
     labelSm: {
-      fontSize: 14,
+      fontSize: 13,
       lineHeight: 18,
     },
     labelPrimary: {

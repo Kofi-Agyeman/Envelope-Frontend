@@ -156,7 +156,7 @@ const createStyles = (colors: Palette) =>
       backgroundColor: colors.surface,
     },
     networkOptionSelected: {
-      borderColor: colors.text,
+      borderColor: colors.primary,
     },
     networkOptionPressed: {
       backgroundColor: colors.surfaceMuted,

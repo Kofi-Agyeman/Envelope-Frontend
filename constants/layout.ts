@@ -14,8 +14,8 @@ export const radius = {
   sm: 8,
   md: 12,
   lg: 14,
-  xl: 18,
-  xxl: 24,
+  xl: 16,
+  xxl: 22,
   pill: 999,
 } as const;
 
@@ -27,13 +27,14 @@ export const duration = {
 } as const;
 
 export const layout = {
-  screenPadding: 20,
-  tabBarHeight: 64,
+  screenPadding: 22,
+  /** Height of the floating tab bar capsule. */
+  tabBarHeight: 60,
   minTouchTarget: 44,
   /** Readable column width on tablets and the web. */
   maxContentWidth: 560,
   /** Narrower column for single-purpose forms (sign in, reset password). */
   maxFormWidth: 440,
-  /** Space reserved under scroll content for the floating tab bar. */
-  tabBarClearance: 96,
+  /** Space kept under scroll content so the last row clears the tab bar. */
+  tabBarClearance: 104,
 } as const;

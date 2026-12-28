@@ -32,7 +32,7 @@ if (notifications) {
       name: 'Envelope updates',
       importance: 4,
       vibrationPattern: [0, 250, 250, 250],
-      lightColor: '#FFC107',
+      lightColor: '#4F46E5',
     });
   }
 }

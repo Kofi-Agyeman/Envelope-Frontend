@@ -1,11 +1,11 @@
 import React, { useCallback, useState } from 'react';
 import {
   Alert,
+  Linking,
   Platform,
   Pressable,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   View,
 } from 'react-native';
@@ -27,12 +27,14 @@ import {
   ListRow,
   ScreenHeader,
   SegmentedControl,
+  Toggle,
   screenContent,
 } from '@/components/ui';
 import type { Palette, ThemeMode } from '@/constants/theme';
 import { useThemedStyles, useTheme } from '@/store/theme';
-import { radius, spacing } from '@/constants/layout';
+import { layout, radius, spacing } from '@/constants/layout';
 import { fontFamily, tabularNums, type } from '@/constants/typography';
+import { WEBSITE_URL } from '@/constants/config';
 import { maskPhone } from '@/utils/format';
 import { haptics } from '@/utils/haptics';
 import { walletsFor } from '@/utils/wallet';
@@ -70,6 +72,13 @@ const PREFERENCE_ROWS: PrefRow[] = [
     subtitle: 'Vibrate on taps and confirmations',
     pref: 'hapticFeedback',
   },
+];
+
+/** Pages of the public website (see `website/`). */
+const SUPPORT_ROWS: { icon: IconName; label: string; page: string }[] = [
+  { icon: 'help', label: 'Help centre', page: 'help.html' },
+  { icon: 'document', label: 'Terms of use', page: 'terms.html' },
+  { icon: 'shield', label: 'Privacy', page: 'privacy.html' },
 ];
 
 const APP_VERSION = Constants.expoConfig?.version ?? '1.0.0';
@@ -162,15 +171,12 @@ export default function ProfileScreen() {
       title={row.label}
       subtitle={row.subtitle}
       trailing={
-        <Switch
+        <Toggle
           value={preferences[row.pref]}
           onValueChange={(value) => {
             haptics.light();
             setPreference(row.pref, value);
           }}
-          trackColor={{ false: colors.borderStrong, true: colors.success }}
-          thumbColor="#FFFFFF"
-          ios_backgroundColor={colors.borderStrong}
           accessibilityLabel={row.label}
         />
       }
@@ -182,14 +188,14 @@ export default function ProfileScreen() {
       style={styles.screen}
       contentContainerStyle={[
         screenContent,
-        { paddingTop: insets.top + spacing.lg, paddingBottom: spacing.xxxl },
+        { paddingTop: insets.top + spacing.xl, paddingBottom: insets.bottom + layout.tabBarClearance },
       ]}
       showsVerticalScrollIndicator={false}
     >
       <ScreenHeader title="Profile" />
 
       <Animated.View entering={FadeIn.duration(320)}>
-        <Card padded={false}>
+        <View>
           <Pressable
             onPress={() => {
               haptics.light();
@@ -199,7 +205,7 @@ export default function ProfileScreen() {
             accessibilityLabel="View personal information"
             style={({ pressed }) => [styles.identity, pressed && styles.identityPressed]}
           >
-            <Avatar initials={profile?.initials || 'EN'} size={60} />
+            <Avatar initials={profile?.initials || 'EN'} size={68} />
             <View style={styles.identityText}>
               <Text style={styles.name} numberOfLines={1}>
                 {profile?.fullName || 'Your account'}
@@ -216,17 +222,17 @@ export default function ProfileScreen() {
                 />
               ) : null}
             </View>
-            <Icon name="chevronForward" size={18} color={colors.textMuted} />
+            <Text style={styles.edit}>View details</Text>
           </Pressable>
 
           <View style={styles.stats}>
             <Stat value={envelopes.length} label="Sent" />
             <View style={styles.statDivider} />
-            <Stat value={completed} label="Delivered" />
+            <Stat value={completed} label="Claimed" />
             <View style={styles.statDivider} />
-            <Stat value={waiting} label="Open" />
+            <Stat value={waiting} label="Active" />
           </View>
-        </Card>
+        </View>
       </Animated.View>
 
       <View style={styles.section}>
@@ -255,13 +261,13 @@ export default function ProfileScreen() {
                 trailing={
                   wallet.linked ? (
                     isDefault ? (
-                      <Badge label="Default" tone="brand" icon="check" />
+                      <Badge label="Default" tone="brand" icon="check" style={styles.defaultBadge} />
                     ) : (
                       <Text style={styles.makeDefault}>Set default</Text>
                     )
                   ) : (
                     <View style={styles.linkPill}>
-                      <Icon name="plus" size={13} color={colors.text} strokeWidth={2.4} />
+                      <Icon name="plus" size={13} color={colors.accent} strokeWidth={2.4} />
                       <Text style={styles.linkPillText}>Link</Text>
                     </View>
                   )
@@ -299,13 +305,10 @@ export default function ProfileScreen() {
             title="Biometric lock"
             subtitle={biometricSubtitle}
             trailing={
-              <Switch
+              <Toggle
                 value={biometricSignInEnabled}
                 disabled={biometricBusy || !biometricAvailable || !biometricEnrolled}
                 onValueChange={(value) => void handleBiometricToggle(value)}
-                trackColor={{ false: colors.borderStrong, true: colors.success }}
-                thumbColor="#FFFFFF"
-                ios_backgroundColor={colors.borderStrong}
                 accessibilityLabel="Biometric lock"
               />
             }
@@ -336,8 +339,18 @@ export default function ProfileScreen() {
       <View style={styles.section}>
         <GroupLabel>Support</GroupLabel>
         <ListGroup>
-          <ListRow icon="help" title="Help centre" value="Coming soon" />
-          <ListRow icon="document" title="Terms & privacy" value="Coming soon" />
+          {SUPPORT_ROWS.map((row) =>
+            WEBSITE_URL ? (
+              <ListRow
+                key={row.page}
+                icon={row.icon}
+                title={row.label}
+                onPress={() => void Linking.openURL(`${WEBSITE_URL}/${row.page}`)}
+              />
+            ) : (
+              <ListRow key={row.page} icon={row.icon} title={row.label} value="Coming soon" />
+            ),
+          )}
         </ListGroup>
       </View>
 
@@ -373,21 +386,26 @@ const createStyles = (colors: Palette) =>
       backgroundColor: colors.background,
     },
     identity: {
-      flexDirection: 'row',
       alignItems: 'center',
-      gap: spacing.lg,
-      padding: spacing.xl,
+      gap: spacing.md,
+      paddingBottom: spacing.xl,
     },
     identityPressed: {
-      backgroundColor: colors.surfaceMuted,
+      opacity: 0.6,
     },
     identityText: {
-      flex: 1,
+      alignItems: 'center',
+      maxWidth: '100%',
       gap: 2,
     },
     name: {
-      ...type.sectionTitle,
+      ...type.headline,
       color: colors.text,
+    },
+    edit: {
+      ...type.caption,
+      fontFamily: fontFamily.semibold,
+      color: colors.accent,
     },
     email: {
       ...type.caption,
@@ -401,8 +419,9 @@ const createStyles = (colors: Palette) =>
       flexDirection: 'row',
       alignItems: 'center',
       paddingVertical: spacing.lg,
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: colors.border,
+      borderTopWidth: 1,
+      borderBottomWidth: 1,
+      borderColor: colors.border,
     },
     stat: {
       flex: 1,
@@ -420,17 +439,20 @@ const createStyles = (colors: Palette) =>
       color: colors.textMuted,
     },
     statDivider: {
-      width: StyleSheet.hairlineWidth,
+      width: 1,
       height: 28,
       backgroundColor: colors.border,
     },
     section: {
       marginTop: spacing.xxl,
     },
+    defaultBadge: {
+      alignSelf: 'center',
+    },
     makeDefault: {
       ...type.caption,
       fontFamily: fontFamily.semibold,
-      color: colors.textSecondary,
+      color: colors.accent,
     },
     linkPill: {
       flexDirection: 'row',
@@ -445,7 +467,7 @@ const createStyles = (colors: Palette) =>
     linkPillText: {
       ...type.caption,
       fontFamily: fontFamily.semibold,
-      color: colors.text,
+      color: colors.accent,
     },
     themeHint: {
       ...type.meta,

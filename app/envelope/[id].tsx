@@ -1,9 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Platform,
   Pressable,
   ScrollView,
-  Share,
   StyleSheet,
   Text,
   View,
@@ -30,6 +28,7 @@ import {
 import type { Palette } from '@/constants/theme';
 import { TELCO_LABELS } from '@/constants/theme';
 import { TelcoBadge } from '@/components/TelcoBadge';
+import { useNow } from '@/hooks/useNow';
 import { useThemedStyles, useTheme } from '@/store/theme';
 import { radius, spacing } from '@/constants/layout';
 import { fontFamily, tabularNums, type } from '@/constants/typography';
@@ -41,6 +40,7 @@ import {
   isExpired,
 } from '@/utils/format';
 import { haptics } from '@/utils/haptics';
+import { displayLink, shareEnvelope } from '@/utils/share';
 import { useData, useEnvelope } from '@/store/data';
 import type { Envelope, EnvelopeStatus } from '@/types';
 
@@ -103,15 +103,6 @@ function effectiveStatus(envelope: Envelope, now: number): EnvelopeStatus {
  * the screen is open. Half a minute is frequent enough that a link never stays
  * copyable for long past its deadline.
  */
-function useNow(intervalMs = 30_000): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), intervalMs);
-    return () => clearInterval(timer);
-  }, [intervalMs]);
-  return now;
-}
-
 const stamp = (iso: string | null | undefined) => `${formatDateLong(iso)} · ${formatTime(iso)}`;
 
 export default function EnvelopeDetailScreen() {
@@ -128,7 +119,9 @@ export default function EnvelopeDetailScreen() {
   const [codeCopied, setCodeCopied] = useState(false);
 
   const status: EnvelopeStatus = envelope ? effectiveStatus(envelope, now) : 'waiting';
-  const expired = status === 'expired' || (!!envelope && isExpired(envelope.expiresAt, now));
+  // `effectiveStatus` already applies the clock. A claimed or processing envelope
+  // also passes its expiry time, but it did not expire: someone claimed it.
+  const expired = status === 'expired';
   // A dead link must not be handed out again, so copy and share are withheld
   // once the server's expiry has passed -- and for envelopes that are no longer
   // waiting to be claimed, since sharing those achieves nothing.
@@ -184,15 +177,7 @@ export default function EnvelopeDetailScreen() {
   const handleShare = useCallback(async () => {
     if (!envelope || !canCopyLink) return;
     haptics.medium();
-    const message = `I've sent you an Envelope worth ${formatMoney(envelope.amount)}. Open this link to claim it:\n\n${envelope.shareUrl}`;
-    try {
-      await Share.share(
-        Platform.OS === 'ios' ? { message, url: envelope.shareUrl } : { message },
-        { dialogTitle: 'Share envelope' },
-      );
-    } catch {
-      // User dismissed the share sheet.
-    }
+    await shareEnvelope(envelope);
   }, [canCopyLink, envelope]);
 
   const goBack = () =>
@@ -235,7 +220,7 @@ export default function EnvelopeDetailScreen() {
         <TopBar title={`Envelope ${envelope.code}`} onBack={goBack} />
 
         <Animated.View entering={FadeIn.duration(320)}>
-          <Card style={styles.hero}>
+          <View style={styles.hero}>
             <DigitalEnvelope
               size={132}
               state={visualState(status)}
@@ -256,7 +241,7 @@ export default function EnvelopeDetailScreen() {
               ) : null}
             </View>
             <Text style={styles.statusText}>{statusDescription[status]}</Text>
-          </Card>
+          </View>
         </Animated.View>
 
         {canCopyLink ? (
@@ -271,7 +256,7 @@ export default function EnvelopeDetailScreen() {
               >
                 <Icon name="link" size={16} color={colors.textMuted} />
                 <Text style={styles.linkText} numberOfLines={1}>
-                  {envelope.shareUrl.replace(/^https?:\/\//, '')}
+                  {displayLink(envelope.shareUrl)}
                 </Text>
               </Pressable>
 
@@ -472,11 +457,15 @@ export default function EnvelopeDetailScreen() {
             ) : null}
             <Divider inset={spacing.lg} />
             <DetailRow label="Created" value={stamp(envelope.createdAt)} />
-            <Divider inset={spacing.lg} />
-            <DetailRow
-              label={expired ? 'Expired' : 'Expires'}
-              value={envelope.expiresAt ? stamp(envelope.expiresAt) : 'Not published yet'}
-            />
+            {status === 'waiting' || expired ? (
+              <>
+                <Divider inset={spacing.lg} />
+                <DetailRow
+                  label={expired ? 'Expired' : 'Expires'}
+                  value={envelope.expiresAt ? stamp(envelope.expiresAt) : 'Not published yet'}
+                />
+              </>
+            ) : null}
             {envelope.recipientName || envelope.recipientPhone ? (
               <>
                 <Divider inset={spacing.lg} />
@@ -510,8 +499,7 @@ const createStyles = (colors: Palette) =>
     },
     hero: {
       alignItems: 'center',
-      paddingTop: spacing.xxxl,
-      paddingBottom: spacing.xxl,
+      paddingTop: spacing.xl,
     },
     amount: {
       ...type.numeric,

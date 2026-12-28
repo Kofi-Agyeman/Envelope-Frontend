@@ -15,6 +15,13 @@ export const APP_WORDMARK = 'ENVELOPE';
 export const API_BASE_URL =
   process.env.EXPO_PUBLIC_API_URL ?? 'https://envlope.onrender.com/api';
 
+/**
+ * Where the public website (the `website/` folder) is hosted, without a
+ * trailing slash. Until it is set, the help and legal links in Profile read
+ * "Coming soon" instead of opening a page that does not exist.
+ */
+export const WEBSITE_URL = process.env.EXPO_PUBLIC_WEBSITE_URL?.replace(/\/+$/, '') || null;
+
 export const currency = {
   code: 'GH₵',
   name: 'Ghana Cedi',

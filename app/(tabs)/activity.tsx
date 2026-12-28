@@ -1,60 +1,45 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { IconName } from '@/components/Icon';
-import { Icon } from '@/components/Icon';
-import { SkeletonCard } from '@/components/Skeleton';
+import Animated from 'react-native-reanimated';
+import { LinkList, LinkListSkeleton, LinkSummary, isOpen } from '@/components/LinkRow';
+import { enterUp } from '@/components/motion';
 import {
   EmptyState,
-  GroupLabel,
-  IconTile,
-  ListGroup,
+  FilterChips,
   ScreenHeader,
+  SectionHeader,
   screenContent,
 } from '@/components/ui';
-import type { Palette, StatusKey } from '@/constants/theme';
-import { useThemedStyles, useTheme } from '@/store/theme';
-import { spacing } from '@/constants/layout';
-import { fontFamily, tabularNums, type } from '@/constants/typography';
-import { dayLabel, formatMoney, formatTime } from '@/utils/format';
-import { haptics } from '@/utils/haptics';
+import type { Palette } from '@/constants/theme';
+import { layout, spacing } from '@/constants/layout';
+import { type } from '@/constants/typography';
 import { useAuth } from '@/store/auth';
 import { useData } from '@/store/data';
-import type { ActivityEvent, ActivityEventType } from '@/types';
+import { useThemedStyles, useTheme } from '@/store/theme';
+import { dayLabel, formatMoney } from '@/utils/format';
+import type { Envelope } from '@/types';
 
-const META: Record<
-  ActivityEventType,
-  { icon: IconName; status: StatusKey }
-> = {
-  envelope_created: { icon: 'envelope', status: 'waiting' },
-  envelope_claimed: { icon: 'profile', status: 'claimed' },
-  payment_processing: { icon: 'sync', status: 'processing' },
-  payment_completed: { icon: 'checkCircle', status: 'completed' },
-  envelope_expired: { icon: 'clock', status: 'expired' },
-  payment_failed: { icon: 'alert', status: 'failed' },
-};
+type Filter = 'all' | 'links' | 'received' | 'sent';
 
-type Group = { label: string; events: ActivityEvent[] };
+const FILTERS: { value: Filter; label: string }[] = [
+  { value: 'all', label: 'All' },
+  { value: 'links', label: 'Links' },
+  { value: 'received', label: 'Received' },
+  { value: 'sent', label: 'Sent' },
+];
+
+const RECENT_LIMIT = 10;
 
 export default function ActivityScreen() {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { activity, loadingActivity, refreshAll } = useData();
+  const { envelopes, loadingEnvelopes, refreshAll } = useData();
+  const [filter, setFilter] = useState<Filter>('links');
   const [refreshing, setRefreshing] = useState(false);
-
-  const groups = useMemo<Group[]>(() => {
-    const map = new Map<string, ActivityEvent[]>();
-    for (const event of activity) {
-      const key = dayLabel(event.createdAt);
-      const existing = map.get(key);
-      if (existing) existing.push(event);
-      else map.set(key, [event]);
-    }
-    return Array.from(map.entries()).map(([label, events]) => ({ label, events }));
-  }, [activity]);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -65,127 +50,147 @@ export default function ActivityScreen() {
     }
   }, [refreshAll]);
 
+  const open = useCallback(
+    (envelope: Envelope) => router.push(`/envelope/${envelope.id}`),
+    [router],
+  );
+
+  const firstLoad = loadingEnvelopes && envelopes.length === 0;
+
   return (
     <ScrollView
       style={styles.screen}
       contentContainerStyle={[
         screenContent,
-        { paddingTop: insets.top + spacing.lg, paddingBottom: spacing.xxxl },
+        { paddingTop: insets.top + spacing.xl, paddingBottom: insets.bottom + layout.tabBarClearance },
       ]}
       showsVerticalScrollIndicator={false}
       refreshControl={
         <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.textMuted} />
       }
     >
-      <ScreenHeader
-        title="Activity"
-        subtitle="What happened to your envelopes, newest first."
-      />
+      <ScreenHeader title="Activity" />
+      <FilterChips<Filter> options={FILTERS} value={filter} onChange={setFilter} />
 
-      {loadingActivity && activity.length === 0 ? (
-        <ListGroup>
-          <SkeletonCard />
-          <SkeletonCard />
-          <SkeletonCard />
-        </ListGroup>
-      ) : groups.length === 0 ? (
-        <EmptyState
-          icon="activity"
-          title="No activity yet"
-          body="When a recipient claims an envelope or a payment completes, it shows up here."
-        />
-      ) : (
-        groups.map((group, groupIndex) => (
-          <View key={group.label} style={styles.group}>
-            <GroupLabel>{group.label}</GroupLabel>
-            <ListGroup inset={70} animateIn delay={groupIndex * 120}>
-              {group.events.map((event) => (
-                <ActivityRow
-                  key={event.id}
-                  event={event}
-                  onPress={
-                    event.envelopeId
-                      ? () => router.push(`/envelope/${event.envelopeId}`)
-                      : undefined
-                  }
-                />
-              ))}
-            </ListGroup>
-          </View>
-        ))
-      )}
+      <View key={filter} style={styles.content}>
+        {filter === 'received' ? (
+          <EmptyState
+            bare
+            icon="cash"
+            title="Nothing received in the app"
+            body="Envelopes you claim are paid straight into your mobile money wallet, so they appear in your MoMo statement."
+          />
+        ) : firstLoad ? (
+          <LinkListSkeleton rows={5} />
+        ) : filter === 'links' ? (
+          <LinksView envelopes={envelopes} onOpen={open} />
+        ) : filter === 'sent' ? (
+          <SentView envelopes={envelopes} onOpen={open} />
+        ) : (
+          <AllView envelopes={envelopes} onOpen={open} />
+        )}
+      </View>
     </ScrollView>
   );
 }
 
-function ActivityRow({
-  event,
-  onPress,
-}: {
-  event: ActivityEvent;
-  onPress?: () => void;
-}) {
-  const { statusColors, colors } = useTheme();
-  const { preferences } = useAuth();
+type ViewProps = { envelopes: Envelope[]; onOpen: (envelope: Envelope) => void };
+
+/** Totals, then live links, then everything that has already ended. */
+function LinksView({ envelopes, onOpen }: ViewProps) {
   const styles = useThemedStyles(createStyles);
-  const meta = META[event.type];
-  const palette = statusColors[meta.status];
-  const positive = event.type === 'payment_completed';
-  const muted = event.type === 'envelope_expired' || event.type === 'payment_failed';
-  const amount =
-    event.amount === null
-      ? null
-      : preferences.hideBalance
-        ? 'GH₵ ••••'
-        : formatMoney(event.amount);
+  const router = useRouter();
+  const active = envelopes.filter(isOpen);
+  const ended = envelopes.filter((e) => !isOpen(e));
 
   return (
-    <Pressable
-      onPress={
-        onPress
-          ? () => {
-              haptics.light();
-              onPress();
-            }
-          : undefined
-      }
-      disabled={!onPress}
-      accessibilityRole={onPress ? 'button' : undefined}
-      accessibilityLabel={`${event.title}, ${event.subtitle}${amount ? `, ${amount}` : ''}, ${formatTime(event.createdAt)}`}
-      style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
-    >
-      <IconTile icon={meta.icon} size={42} color={palette.fg} background={palette.bg} />
+    <>
+      <Animated.View entering={enterUp(0)}>
+        <LinkSummary envelopes={envelopes} />
+      </Animated.View>
 
-      <View style={styles.rowBody}>
-        <Text style={styles.rowTitle} numberOfLines={1}>
-          {event.title}
-        </Text>
-        <Text style={styles.rowSubtitle} numberOfLines={1}>
-          {event.subtitle}
-        </Text>
+      <View style={styles.section}>
+        <SectionHeader title="Active Links" style={styles.sectionHeader} />
+        {active.length > 0 ? (
+          <LinkList envelopes={active} onOpen={onOpen} delay={80} />
+        ) : (
+          <Text style={styles.quiet}>No links are waiting to be claimed.</Text>
+        )}
       </View>
 
-      <View style={styles.rowTrailing}>
-        <View style={styles.rowTrailingText}>
-          {amount ? (
-            <Text
-              style={[
-                styles.rowAmount,
-                positive && { color: colors.success },
-                muted && styles.rowAmountMuted,
-              ]}
-            >
-              {amount}
-            </Text>
-          ) : null}
-          <Text style={styles.rowTime}>{formatTime(event.createdAt)}</Text>
-        </View>
-        {onPress ? (
-          <Icon name="chevronForward" size={14} color={colors.textMuted} strokeWidth={2} />
-        ) : null}
+      <View style={styles.section}>
+        <SectionHeader
+          title="Recent Claims & Transactions"
+          actionLabel={ended.length > RECENT_LIMIT ? 'See all' : undefined}
+          onAction={() => router.push('/(tabs)/envelopes')}
+          style={styles.sectionHeader}
+        />
+        {ended.length > 0 ? (
+          <LinkList envelopes={ended.slice(0, RECENT_LIMIT)} onOpen={onOpen} delay={160} />
+        ) : (
+          <Text style={styles.quiet}>Claimed and expired links will show up here.</Text>
+        )}
       </View>
-    </Pressable>
+    </>
   );
+}
+
+/** Only money that actually left the wallet. */
+function SentView({ envelopes, onOpen }: ViewProps) {
+  const styles = useThemedStyles(createStyles);
+  const { preferences } = useAuth();
+  const sent = envelopes.filter((e) => e.status === 'completed');
+  if (sent.length === 0) {
+    return (
+      <EmptyState
+        bare
+        icon="send"
+        title="Nothing sent yet"
+        body="When someone claims one of your links, the payment appears here."
+      />
+    );
+  }
+  const total = sent.reduce((sum, e) => sum + e.amount, 0);
+  return (
+    <>
+      <SectionHeader title="Money sent" style={styles.sectionHeader} />
+      <Text style={styles.quiet}>
+        {preferences.hideBalance ? 'GH₵ ••••' : formatMoney(total)} across {sent.length}{' '}
+        {sent.length === 1 ? 'claimed link' : 'claimed links'}
+      </Text>
+      <LinkList envelopes={sent} onOpen={onOpen} />
+    </>
+  );
+}
+
+/** Everything, newest first, under the day it was created. */
+function AllView({ envelopes, onOpen }: ViewProps) {
+  const styles = useThemedStyles(createStyles);
+  const groups = useMemo(() => {
+    const map = new Map<string, Envelope[]>();
+    for (const envelope of envelopes) {
+      const key = dayLabel(envelope.createdAt);
+      map.set(key, [...(map.get(key) ?? []), envelope]);
+    }
+    return Array.from(map.entries());
+  }, [envelopes]);
+
+  if (groups.length === 0) {
+    return (
+      <EmptyState
+        bare
+        icon="activity"
+        title="No activity yet"
+        body="Links you create, and what happens to them, show up here."
+      />
+    );
+  }
+  return groups.map(([day, list], index) => (
+    <View key={day} style={index > 0 && styles.section}>
+      <SectionHeader title={day} style={styles.sectionHeader} />
+      <LinkList envelopes={list} onOpen={onOpen} delay={index * 80} />
+    </View>
+  ));
 }
 
 const createStyles = (colors: Palette) =>
@@ -194,53 +199,18 @@ const createStyles = (colors: Palette) =>
       flex: 1,
       backgroundColor: colors.background,
     },
-    group: {
-      marginBottom: spacing.xl,
+    content: {
+      marginTop: spacing.xxl,
     },
-    row: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.md,
-      paddingHorizontal: spacing.lg,
-      paddingVertical: spacing.md + 2,
+    section: {
+      marginTop: spacing.xxl,
     },
-    rowPressed: {
-      backgroundColor: colors.surfaceMuted,
+    sectionHeader: {
+      marginBottom: spacing.xs,
     },
-    rowBody: {
-      flex: 1,
-      gap: 3,
-    },
-    rowTitle: {
-      ...type.cardTitle,
-      color: colors.text,
-    },
-    rowSubtitle: {
-      ...type.meta,
+    quiet: {
+      ...type.callout,
       color: colors.textMuted,
-    },
-    rowTrailing: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.xs,
-    },
-    rowTrailingText: {
-      alignItems: 'flex-end',
-      gap: 3,
-    },
-    rowTime: {
-      ...type.meta,
-      ...tabularNums,
-      color: colors.textMuted,
-    },
-    rowAmount: {
-      ...type.cardTitle,
-      ...tabularNums,
-      fontFamily: fontFamily.bold,
-      color: colors.text,
-    },
-    rowAmountMuted: {
-      color: colors.textMuted,
-      textDecorationLine: 'line-through',
+      paddingVertical: spacing.sm,
     },
   });

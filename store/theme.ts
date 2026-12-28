@@ -37,7 +37,7 @@ const MODES: ThemeMode[] = ['light', 'dark', 'system'];
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const systemScheme = useColorScheme();
-  const [mode, setModeState] = useState<ThemeMode>('system');
+  const [mode, setModeState] = useState<ThemeMode>('light');
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -72,7 +72,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const value = useMemo<ThemeState>(() => {
-    const effectiveMode: ThemeMode = ready ? mode : 'system';
+    const effectiveMode: ThemeMode = ready ? mode : 'light';
     const effectiveScheme: ResolvedScheme =
       effectiveMode === 'system'
         ? (systemScheme === 'dark' ? 'dark' : 'light')

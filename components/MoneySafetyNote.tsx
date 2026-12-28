@@ -33,21 +33,8 @@ export function MoneySafetyNote({ compact }: Props) {
   );
 }
 
-/** Card that frames the create-envelope composer. */
-export function HeroShell({ children }: { children: React.ReactNode }) {
-  const { shadows } = useTheme();
-  const styles = useThemedStyles(createStyles);
-  return <View style={[styles.shell, shadows.card]}>{children}</View>;
-}
-
 const createStyles = (colors: Palette) =>
   StyleSheet.create({
-    shell: {
-      borderRadius: radius.xxl,
-      backgroundColor: colors.surface,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.border,
-    },
     row: {
       flexDirection: 'row',
       alignItems: 'center',

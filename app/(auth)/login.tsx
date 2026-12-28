@@ -6,7 +6,7 @@ import { Field, PasswordToggle } from '@/components/Field';
 import { FormBody, FormHeader, FormScreen } from '@/components/FormScreen';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { Icon } from '@/components/Icon';
-import { Logo } from '@/components/Logo';
+import { LogoMark } from '@/components/Logo';
 import { InlineAlert } from '@/components/ui';
 import type { Palette } from '@/constants/theme';
 import { useThemedStyles, useTheme } from '@/store/theme';
@@ -93,7 +93,7 @@ export default function LoginScreen() {
     <FormScreen
       top={
         <Animated.View entering={FadeIn.duration(320)} style={styles.brand}>
-          <Logo size={34} />
+          <LogoMark size={64} />
         </Animated.View>
       }
       footer={
@@ -115,7 +115,8 @@ export default function LoginScreen() {
     >
       <FormHeader
         title="Welcome back"
-        subtitle="Sign in to send money with a link. No recipient number needed."
+        subtitle="Log in to send money with a link."
+        align="center"
         style={styles.header}
       />
 
@@ -188,10 +189,11 @@ export default function LoginScreen() {
 const createStyles = (colors: Palette) =>
   StyleSheet.create({
     brand: {
-      marginTop: spacing.lg,
+      marginTop: spacing.huge,
+      alignItems: 'center',
     },
     header: {
-      marginTop: spacing.huge,
+      marginTop: spacing.xl,
     },
     forgot: {
       alignSelf: 'flex-end',
@@ -200,7 +202,7 @@ const createStyles = (colors: Palette) =>
     forgotText: {
       ...type.caption,
       fontFamily: fontFamily.semibold,
-      color: colors.textSecondary,
+      color: colors.accent,
     },
     footer: {
       gap: spacing.lg,
@@ -218,8 +220,7 @@ const createStyles = (colors: Palette) =>
     footerLink: {
       ...type.caption,
       fontFamily: fontFamily.semibold,
-      color: colors.text,
-      textDecorationLine: 'underline',
+      color: colors.accent,
     },
     trust: {
       flexDirection: 'row',

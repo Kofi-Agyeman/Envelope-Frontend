@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, {
   cancelAnimation,
   useAnimatedStyle,
@@ -10,7 +10,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import type { Palette } from '@/constants/theme';
 import { useThemedStyles } from '@/store/theme';
-import { radius, spacing } from '@/constants/layout';
+import { radius } from '@/constants/layout';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 
 type Props = {
@@ -63,48 +63,10 @@ export function Skeleton({
   );
 }
 
-type CardProps = {
-  children?: React.ReactNode;
-  style?: StyleProp<ViewStyle>;
-};
-
-/** Skeleton shaped like an envelope row; place inside a `ListGroup`. */
-export function SkeletonCard({ style }: CardProps) {
-  const styles = useThemedStyles(createStyles);
-  return (
-    <View style={[styles.row, style]}>
-      <Skeleton width={40} height={40} radiusOverride={12} />
-      <View style={styles.rowBody}>
-        <Skeleton width={120} height={13} />
-        <Skeleton width={72} height={10} />
-      </View>
-      <View style={styles.rowTrailing}>
-        <Skeleton width={70} height={13} />
-        <Skeleton width={48} height={10} />
-      </View>
-    </View>
-  );
-}
-
 const createStyles = (colors: Palette) =>
   StyleSheet.create({
     base: {
       backgroundColor: colors.backgroundSecondary,
-    },
-    row: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.md,
-      paddingHorizontal: spacing.lg,
-      paddingVertical: spacing.md + 2,
-    },
-    rowBody: {
-      flex: 1,
-      gap: spacing.sm,
-    },
-    rowTrailing: {
-      alignItems: 'flex-end',
-      gap: spacing.sm,
     },
   });
 

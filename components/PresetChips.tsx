@@ -8,7 +8,8 @@ import { AMOUNT, currency } from '@/constants/config';
 import { haptics } from '@/utils/haptics';
 
 type Props = {
-  value: number;
+  /** The highlighted amount, or null when the chips are shortcuts. */
+  value: number | null;
   onSelect: (amount: number) => void;
   presets?: readonly number[];
 };
@@ -56,30 +57,30 @@ const createStyles = (colors: Palette) =>
     },
     chip: {
       flex: 1,
-      height: 40,
+      height: 38,
       alignItems: 'center',
       justifyContent: 'center',
-      borderRadius: radius.md,
-      backgroundColor: colors.backgroundSecondary,
+      borderRadius: radius.pill,
+      backgroundColor: colors.surface,
       borderWidth: 1,
-      borderColor: 'transparent',
+      borderColor: colors.borderStrong,
     },
     chipActive: {
-      backgroundColor: colors.text,
-      borderColor: colors.text,
+      backgroundColor: colors.primary,
+      borderColor: colors.primary,
     },
     chipPressed: {
-      backgroundColor: colors.border,
+      backgroundColor: colors.backgroundSecondary,
     },
     label: {
-      fontFamily: fontFamily.semibold,
-      fontSize: 14,
+      fontFamily: fontFamily.medium,
+      fontSize: 13,
       ...tabularNums,
-      color: colors.textSecondary,
+      color: colors.text,
     },
     labelActive: {
-      color: colors.background,
-      fontFamily: fontFamily.bold,
+      color: colors.onPrimary,
+      fontFamily: fontFamily.semibold,
     },
   });
 

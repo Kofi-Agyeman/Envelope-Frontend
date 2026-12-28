@@ -56,7 +56,7 @@ const SCENES: Scene[] = [
       { piece: { kind: 'bubble', icon: 'share' }, left: '80%', top: '12%', drift: 3200, tilt: 5 },
       { piece: { kind: 'bubble', icon: 'clock' }, left: '7%', top: '62%', drift: 3900, tilt: -4 },
       { piece: { kind: 'coin', size: 34 }, left: '82%', top: '60%', drift: 3000, tilt: 10 },
-      { piece: { kind: 'pill', icon: 'link', text: 'envelope.app/c/Q8ZK2M' }, left: '20%', top: '83%', drift: 4400 },
+      { piece: { kind: 'pill', icon: 'link', text: 'envlope.onrender.com/…' }, left: '20%', top: '83%', drift: 4400 },
       { piece: { kind: 'spark', size: 5 }, left: '58%', top: '10%' },
       { piece: { kind: 'spark', size: 4 }, left: '33%', top: '28%' },
     ],
@@ -286,8 +286,8 @@ const createStyles = (colors: Palette) =>
       borderColor: colors.successMuted,
     },
     pillStrong: {
-      backgroundColor: colors.text,
-      borderColor: colors.text,
+      backgroundColor: colors.primary,
+      borderColor: colors.primary,
     },
     pillText: {
       fontFamily: fontFamily.semibold,
@@ -295,7 +295,7 @@ const createStyles = (colors: Palette) =>
       color: colors.textSecondary,
     },
     pillTextStrong: {
-      color: colors.background,
+      color: colors.onPrimary,
       fontFamily: fontFamily.bold,
       fontSize: 13,
     },

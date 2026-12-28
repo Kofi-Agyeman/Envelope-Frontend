@@ -108,6 +108,23 @@ export function countdownLabel(iso: string | null | undefined, now = Date.now())
   return `${days}d left`;
 }
 
+/** "Dec 24, 4:15 PM" */
+export function formatDateTime(iso: string | null | undefined): string {
+  return parseServerDate(iso) === null ? '—' : `${formatDate(iso)}, ${formatTime(iso)}`;
+}
+
+/** "Expires in 22h", from the backend's own `expiry_at`. */
+export function expiresInLabel(iso: string | null | undefined, now = Date.now()): string {
+  const ms = parseServerDate(iso);
+  if (ms === null) return 'Expiry pending';
+  const minutes = Math.floor((ms - now) / 60_000);
+  if (minutes < 0) return 'Expired';
+  if (minutes < 1) return 'Expires in under 1m';
+  if (minutes < 60) return `Expires in ${minutes}m`;
+  const hours = Math.floor(minutes / 60);
+  return hours < 48 ? `Expires in ${hours}h` : `Expires in ${Math.floor(hours / 24)}d`;
+}
+
 export function dayLabel(iso: string | null | undefined): string {
   const ms = parseServerDate(iso);
   if (ms === null) return '—';

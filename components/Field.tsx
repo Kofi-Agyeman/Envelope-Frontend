@@ -160,7 +160,7 @@ const createStyles = (colors: Palette) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.md,
-      height: 52,
+      height: 48,
       paddingHorizontal: spacing.md + 2,
       borderRadius: radius.md,
       backgroundColor: colors.surface,
@@ -168,7 +168,7 @@ const createStyles = (colors: Palette) =>
       borderColor: colors.borderStrong,
     },
     inputWrapFocused: {
-      borderColor: colors.text,
+      borderColor: colors.primary,
       borderWidth: 1.5,
       paddingHorizontal: spacing.md + 1.5,
     },
@@ -189,7 +189,7 @@ const createStyles = (colors: Palette) =>
     input: {
       flex: 1,
       ...type.body,
-      fontSize: 16,
+      fontSize: 15,
       color: colors.text,
       padding: 0,
       height: '100%',

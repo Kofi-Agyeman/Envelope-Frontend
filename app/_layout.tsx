@@ -60,6 +60,7 @@ function AppNavigator() {
         options={{ gestureEnabled: false, animation: 'fade' }}
       />
       <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
+      <Stack.Screen name="send" options={{ animation: 'slide_from_bottom' }} />
       <Stack.Screen
         name="envelope/created"
         options={{ gestureEnabled: false, animation: 'fade' }}

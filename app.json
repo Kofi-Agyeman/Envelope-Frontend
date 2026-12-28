@@ -2,12 +2,12 @@
   "expo": {
     "name": "Envelope",
     "slug": "envelope",
-    "version": "2.0.1",
+    "version": "2.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "envelope",
     "userInterfaceStyle": "automatic",
-    "backgroundColor": "#0C0E12",
+    "backgroundColor": "#FAFAFC",
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
@@ -15,9 +15,9 @@
     },
     "android": {
       "package": "app.envelope.sender",
-      "versionCode": 2,
+      "versionCode": 3,
       "adaptiveIcon": {
-        "backgroundColor": "#FFCB05",
+        "backgroundColor": "#4F46E5",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -41,11 +41,7 @@
           "image": "./assets/splash-logo.png",
           "imageWidth": 100,
           "resizeMode": "contain",
-          "backgroundColor": "#F4F5F7",
-          "dark": {
-            "image": "./assets/splash-logo.png",
-            "backgroundColor": "#0C0C0E"
-          }
+          "backgroundColor": "#FAFAFC"
         }
       ],
       "expo-background-task",

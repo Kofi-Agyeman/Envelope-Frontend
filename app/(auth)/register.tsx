@@ -455,7 +455,7 @@ const createStyles = (colors: Palette) =>
     stepFill: {
       height: '100%',
       borderRadius: 2,
-      backgroundColor: colors.text,
+      backgroundColor: colors.primary,
     },
     stepText: {
       ...type.meta,
@@ -528,7 +528,6 @@ const createStyles = (colors: Palette) =>
     footerLink: {
       ...type.caption,
       fontFamily: fontFamily.semibold,
-      color: colors.text,
-      textDecorationLine: 'underline',
+      color: colors.accent,
     },
   });

@@ -1,16 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, Share, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
-import Animated, {
-  Easing,
-  FadeIn,
-  FadeInDown,
-  useSharedValue,
-  withSequence,
-  withTiming,
-} from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { DigitalEnvelope } from '@/components/DigitalEnvelope';
 import { Icon } from '@/components/Icon';
 import { MoneySafetyNote } from '@/components/MoneySafetyNote';
@@ -23,6 +16,7 @@ import { layout, radius, spacing } from '@/constants/layout';
 import { fontFamily, tabularNums, type } from '@/constants/typography';
 import { formatMoney } from '@/utils/format';
 import { haptics } from '@/utils/haptics';
+import { displayLink, shareEnvelope } from '@/utils/share';
 import { linkedPhoneFor } from '@/utils/wallet';
 import { useAuth } from '@/store/auth';
 import { useData } from '@/store/data';
@@ -49,7 +43,7 @@ export default function CreateEnvelopeScreen() {
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [copied, setCopied] = useState(false);
-  const created = useRef<Envelope | null>(null);
+  const [envelope, setEnvelope] = useState<Envelope | null>(null);
   const mounted = useRef(true);
 
   /**
@@ -63,8 +57,6 @@ export default function CreateEnvelopeScreen() {
    */
   const sent = useRef(false);
   const sending = useRef(false);
-
-  const checkScale = useSharedValue(0);
 
   useEffect(() => {
     mounted.current = true;
@@ -85,8 +77,7 @@ export default function CreateEnvelopeScreen() {
 
     setPhase('creating');
     setError(null);
-    created.current = null;
-    checkScale.value = 0;
+    setEnvelope(null);
 
     if (!token) {
       setError('Your session expired. Please sign in again.');
@@ -107,22 +98,15 @@ export default function CreateEnvelopeScreen() {
     sent.current = true;
 
     try {
-      const envelope = await api.createEnvelope({ amount, telco: selectedTelco }, token);
+      const sealed = await api.createEnvelope({ amount, telco: selectedTelco }, token);
       if (!mounted.current) return;
-      created.current = envelope;
-      addEnvelope(envelope);
+      setEnvelope(sealed);
+      addEnvelope(sealed);
 
-      await withSequence(
-        withTiming(1, { duration: 300 }),
-        withTiming(0.55, { duration: 300 }),
-      );
-
+      // Let the sealing animation read as a step instead of a flicker.
+      await new Promise((resolve) => setTimeout(resolve, 600));
       if (!mounted.current) return;
       haptics.success();
-      checkScale.value = withTiming(1, {
-        duration: 420,
-        easing: Easing.out(Easing.back(2)),
-      });
       setPhase('ready');
     } catch (e) {
       sending.current = false;
@@ -137,7 +121,7 @@ export default function CreateEnvelopeScreen() {
       );
       setPhase('error');
     }
-  }, [addEnvelope, amount, checkScale, profile, selectedTelco, token]);
+  }, [addEnvelope, amount, profile, selectedTelco, token]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -160,35 +144,23 @@ export default function CreateEnvelopeScreen() {
   }, []);
 
   const handleCopy = useCallback(async () => {
-    const envelope = created.current;
     if (!envelope?.shareUrl) return;
     await Clipboard.setStringAsync(envelope.shareUrl);
     haptics.success();
     setCopied(true);
-  }, []);
+  }, [envelope]);
 
   const handleShare = useCallback(async () => {
-    const envelope = created.current;
     if (!envelope?.shareUrl) return;
     haptics.medium();
-    const message = `I've sent you an Envelope worth ${formatMoney(envelope.amount)}. Open this link to claim it:\n\n${envelope.shareUrl}`;
-    try {
-      await Share.share(
-        Platform.OS === 'ios' ? { message, url: envelope.shareUrl } : { message },
-        { dialogTitle: 'Share envelope' },
-      );
-    } catch {
-      // User dismissed the share sheet.
-    }
-  }, []);
+    await shareEnvelope(envelope);
+  }, [envelope]);
 
   const openDetails = useCallback(() => {
-    const envelope = created.current;
     if (!envelope) return;
     router.replace(`/envelope/${envelope.id}`);
-  }, [router]);
+  }, [envelope, router]);
 
-  const envelope = created.current;
   // The figure counts up from zero as the success state appears.
   const shownAmount = useCountUp(phase === 'ready' ? amount : 0, 800);
 
@@ -213,7 +185,7 @@ export default function CreateEnvelopeScreen() {
           {phase === 'ready' ? (
             <>
               <PulseRing size={200} color={colors.success} loop={false} />
-              <SuccessBurst colors={[colors.primary, colors.success, colors.text, colors.primary]} />
+              <SuccessBurst colors={[colors.primary, colors.success, colors.dotClosed, colors.accent]} />
             </>
           ) : null}
           <DigitalEnvelope
@@ -251,7 +223,7 @@ export default function CreateEnvelopeScreen() {
                 <View style={styles.linkTextWrap}>
                   <Text style={styles.linkLabel}>Claim link · {envelope.code}</Text>
                   <Text style={styles.linkText} numberOfLines={1}>
-                    {envelope.shareUrl.replace(/^https?:\/\//, '')}
+                    {displayLink(envelope.shareUrl)}
                   </Text>
                 </View>
                 <Pressable

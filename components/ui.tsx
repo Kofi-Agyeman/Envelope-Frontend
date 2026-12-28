@@ -1,7 +1,9 @@
 import React from 'react';
 import {
+  Platform,
   Pressable,
   StyleSheet,
+  Switch,
   Text,
   View,
   type StyleProp,
@@ -146,14 +148,14 @@ export function SectionHeader({
           style={({ pressed }) => [styles.sectionAction, pressed && styles.pressedFade]}
         >
           <Text style={styles.sectionActionText}>{actionLabel}</Text>
-          <Icon name="chevronForward" size={14} color={colors.textSecondary} strokeWidth={2.2} />
+          <Icon name="chevronForward" size={13} color={colors.accent} strokeWidth={2.2} />
         </Pressable>
       ) : null}
     </View>
   );
 }
 
-/** Small uppercase label above a grouped list, as in iOS settings. */
+/** Small label above a grouped list, as in iOS settings. */
 export function GroupLabel({
   children,
   style,
@@ -219,7 +221,7 @@ export function IconButton({
       accessibilityState={{ disabled: !!disabled }}
       style={({ pressed }) => [
         styles.iconButton,
-        { width: size, height: size, borderRadius: size * 0.32 },
+        { width: size, height: size, borderRadius: size / 2 },
         variant === 'surface' && styles.iconButtonSurface,
         variant === 'primary' && { backgroundColor: colors.primary },
         variant === 'ink' && styles.iconButtonInk,
@@ -230,6 +232,36 @@ export function IconButton({
       <Icon name={icon} size={iconSize ?? Math.round(size * 0.47)} color={color} strokeWidth={2} />
       {dot ? <View style={styles.iconButtonDot} /> : null}
     </Pressable>
+  );
+}
+
+/** react-native-web tints the knob green unless told otherwise. */
+const webThumb = Platform.OS === 'web' ? { activeThumbColor: '#FFFFFF' } : null;
+
+/** The one on/off switch of the app, in the brand colour. */
+export function Toggle({
+  value,
+  onValueChange,
+  disabled,
+  accessibilityLabel,
+}: {
+  value: boolean;
+  onValueChange: (value: boolean) => void;
+  disabled?: boolean;
+  accessibilityLabel: string;
+}) {
+  const { colors } = useTheme();
+  return (
+    <Switch
+      value={value}
+      onValueChange={onValueChange}
+      disabled={disabled}
+      trackColor={{ false: colors.borderStrong, true: colors.primary }}
+      thumbColor="#FFFFFF"
+      ios_backgroundColor={colors.borderStrong}
+      accessibilityLabel={accessibilityLabel}
+      {...webThumb}
+    />
   );
 }
 
@@ -249,7 +281,7 @@ export function IconTile({
       style={{
         width: size,
         height: size,
-        borderRadius: size * 0.3,
+        borderRadius: size * 0.22,
         backgroundColor: background,
         alignItems: 'center',
         justifyContent: 'center',
@@ -281,7 +313,7 @@ export function Avatar({
       ]}
     >
       <Text
-        style={[styles.avatarText, { fontSize: Math.round(size * 0.36), color: colors.onInk }]}
+        style={[styles.avatarText, { fontSize: Math.round(size * 0.36), color: colors.accent }]}
         allowFontScaling={false}
       >
         {initials}
@@ -579,6 +611,49 @@ export function DetailRow({
   );
 }
 
+/** Row of outlined pills for filtering a list; the selected one is filled. */
+export function FilterChips<T extends string>({
+  options,
+  value,
+  onChange,
+  style,
+}: {
+  options: { value: T; label: string }[];
+  value: T;
+  onChange: (value: T) => void;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const styles = useThemedStyles(createStyles);
+  return (
+    <View style={[styles.chips, style]} accessibilityRole="tablist">
+      {options.map((option) => {
+        const selected = option.value === value;
+        return (
+          <Pressable
+            key={option.value}
+            onPress={() => {
+              if (selected) return;
+              haptics.light();
+              onChange(option.value);
+            }}
+            hitSlop={{ top: 8, bottom: 8 }}
+            accessibilityRole="tab"
+            accessibilityState={{ selected }}
+            accessibilityLabel={option.label}
+            style={({ pressed }) => [
+              styles.chip,
+              selected && styles.chipActive,
+              pressed && !selected && styles.chipPressed,
+            ]}
+          >
+            <Text style={[styles.chipText, selected && styles.chipTextActive]}>{option.label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 export function SegmentedControl<T extends string>({
   options,
   value,
@@ -782,12 +857,12 @@ const createStyles = (colors: Palette) =>
     sectionActionText: {
       ...type.caption,
       fontFamily: fontFamily.semibold,
-      color: colors.textSecondary,
+      color: colors.accent,
     },
     groupLabel: {
-      ...type.overline,
-      color: colors.textMuted,
-      textTransform: 'uppercase',
+      ...type.caption,
+      fontFamily: fontFamily.semibold,
+      color: colors.textSecondary,
       marginBottom: spacing.sm,
       marginLeft: spacing.xs,
     },
@@ -808,7 +883,7 @@ const createStyles = (colors: Palette) =>
       borderColor: colors.borderStrong,
     },
     iconButtonInk: {
-      backgroundColor: 'rgba(255,255,255,0.10)',
+      backgroundColor: colors.inkControl,
     },
     iconButtonPressed: {
       backgroundColor: colors.backgroundSecondary,
@@ -826,9 +901,7 @@ const createStyles = (colors: Palette) =>
     },
 
     avatar: {
-      backgroundColor: colors.ink,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.inkLine,
+      backgroundColor: colors.primaryMuted,
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -893,7 +966,7 @@ const createStyles = (colors: Palette) =>
       gap: spacing.md,
       paddingHorizontal: spacing.lg,
       paddingVertical: spacing.md,
-      minHeight: 60,
+      minHeight: 56,
     },
     rowPressed: {
       backgroundColor: colors.surfaceMuted,
@@ -921,7 +994,7 @@ const createStyles = (colors: Palette) =>
 
     detailRow: {
       flexDirection: 'row',
-      alignItems: 'flex-start',
+      alignItems: 'center',
       justifyContent: 'space-between',
       gap: spacing.lg,
       paddingHorizontal: spacing.lg,
@@ -948,6 +1021,36 @@ const createStyles = (colors: Palette) =>
     },
     detailValueEmphasis: {
       fontFamily: fontFamily.semibold,
+    },
+
+    chips: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: spacing.sm,
+    },
+    chip: {
+      height: 32,
+      paddingHorizontal: 14,
+      borderRadius: radius.pill,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.borderStrong,
+    },
+    chipActive: {
+      backgroundColor: colors.primary,
+      borderColor: colors.primary,
+    },
+    chipPressed: {
+      backgroundColor: colors.backgroundSecondary,
+    },
+    chipText: {
+      ...type.caption,
+      color: colors.text,
+    },
+    chipTextActive: {
+      color: colors.onPrimary,
     },
 
     segment: {
@@ -991,7 +1094,7 @@ const createStyles = (colors: Palette) =>
       backgroundColor: colors.border,
     },
     segmentCountActive: {
-      backgroundColor: colors.text,
+      backgroundColor: colors.primary,
     },
     segmentCountText: {
       fontFamily: fontFamily.semibold,
@@ -1000,7 +1103,7 @@ const createStyles = (colors: Palette) =>
       color: colors.textSecondary,
     },
     segmentCountTextActive: {
-      color: colors.background,
+      color: colors.onPrimary,
     },
 
     empty: {
@@ -1010,9 +1113,9 @@ const createStyles = (colors: Palette) =>
       gap: spacing.xs,
     },
     emptyIcon: {
-      width: 56,
-      height: 56,
-      borderRadius: 18,
+      width: 48,
+      height: 48,
+      borderRadius: 14,
       alignItems: 'center',
       justifyContent: 'center',
       backgroundColor: colors.backgroundSecondary,
@@ -1035,8 +1138,8 @@ const createStyles = (colors: Palette) =>
       gap: spacing.xs + 2,
       marginTop: spacing.lg,
       paddingHorizontal: spacing.lg,
-      height: 42,
-      borderRadius: radius.md,
+      height: 40,
+      borderRadius: radius.pill,
       backgroundColor: colors.primary,
     },
     emptyActionText: {

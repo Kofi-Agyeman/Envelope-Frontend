@@ -59,10 +59,12 @@ app/
 │   ├── index.tsx         → /login
 │   ├── login.tsx
 │   └── register.tsx
+├── send.tsx              Keypad amount entry → review sheet
 ├── (tabs)/
-│   ├── index.tsx         Home — the create-envelope hero
-│   ├── envelopes.tsx     Envelopes with animated filters
-│   ├── activity.tsx      Grouped timeline
+│   ├── _layout.tsx       Floating capsule tab bar
+│   ├── index.tsx         Home — brand card, quick send, live links
+│   ├── envelopes.tsx     Two-column grid of envelopes
+│   ├── activity.tsx      Link summary, active links, claims
 │   └── profile.tsx       Grouped settings, native switches
 ├── account/
 │   └── index.tsx         → /account — the live GET /users/me record
@@ -75,13 +77,12 @@ components/
 ├── Logo.tsx              Brand mark + wordmark (same geometry as the app icon)
 ├── DigitalEnvelope.tsx   Flat SVG envelope, all lifecycle states
 ├── KeyboardSafeScrollView.tsx  Keeps the focused input above the keyboard
-├── AmountSlider.tsx      Gesture-driven slider with haptics
-├── AmountDisplay.tsx     Large readout with tap-to-type
+├── Keypad.tsx            Number pad for the send screen
 ├── PresetChips.tsx       GH₵20/50/100/200/500
-├── BalanceCard.tsx       Greeting + balance with hide toggle
-├── EnvelopeCard.tsx      List row
+├── BalanceCard.tsx       Flat brand card with hide toggle and send button
+├── LinkRow.tsx           Link rows, lists and the totals card
+├── EnvelopeTile.tsx      One envelope in the grid
 ├── StatusBadge.tsx       Status pill
-├── QuickAction.tsx       Secondary action tile
 ├── PrimaryButton.tsx     Solid CTA with press states
 ├── MoneySafetyNote.tsx   "Money stays in your account" reassurance
 ├── Field.tsx             Labelled auth input + password toggle
@@ -95,8 +96,9 @@ services/
 
 store/     auth.tsx, data.tsx, theme.tsx — app state
 constants/ theme, typography, layout, config
-utils/     format, haptics
-hooks/     useReducedMotion
+utils/     format, haptics, amount (keypad rules), share
+hooks/     useReducedMotion, useNow
+website/   the public website: plain HTML and CSS, one file per page
 ```
 
 Routes live in `app/` at the project root, not `src/app/`.
@@ -356,24 +358,29 @@ AMOUNT = { min: 5, max: 500, step: 5, presets: [20, 50, 100, 200, 500] }
 ENVELOPE = { expiryHours: 72 }   // display default only; the server decides
 ```
 
-Changing the slider range or presets needs no other edits. `expiryHours` is not
+Changing the limits or presets needs no other edits. `expiryHours` is not
 consulted at runtime — link validity comes from `expiry_at` (see above).
+
+Set `EXPO_PUBLIC_WEBSITE_URL` once `website/` is hosted. Help centre, Terms and
+Privacy in Profile then open those pages; until then they read "Coming soon".
 
 ## Design notes
 
-- Neutral surfaces carry the interface; MTN yellow is reserved for the primary
-  action on a screen and for brand marks. `colors.primary` is a fill colour;
-  yellow used as text or an icon goes through `colors.accent`, which is
-  darkened in light mode for contrast.
+- Cool white surfaces carry the interface and one flat indigo marks whatever the
+  user can act on. `colors.primary` is a fill colour; indigo used as text or an
+  icon goes through `colors.accent`, which is lightened in dark mode for
+  contrast. New installs start in light mode.
 - Screens are built from the primitives in `components/ui.tsx` (cards, grouped
   lists, segmented controls, section headers) so spacing, radii and hierarchy
-  stay consistent. Lists are grouped rows with inset dividers, not stacks of
-  floating cards.
+  stay consistent. Envelope lists sit straight on the page with hairlines
+  between rows; settings are grouped cards.
+- The tab bar floats above the content, so tab screens end with
+  `layout.tabBarClearance` of bottom padding.
 - Buttons use sentence case and solid fills. Money uses tabular figures
-  (`tabularNums`) so amounts do not jitter while the slider moves.
+  (`tabularNums`) so amounts do not jitter while they change.
 - Everything is flat: no gradients, glows, coloured shadows or decorative
   patterns. Depth comes from borders and one restrained neutral card shadow.
-- The wallet card is always the flat dark `ink` surface, in both themes.
+- The Home card is always the flat indigo `ink` surface, in both themes.
 - The envelope is the visual identity. It is one reusable flat SVG component
   (`DigitalEnvelope`) that reflects lifecycle status (status line, seal,
   checkmark, muted failure accent).
@@ -384,12 +391,10 @@ consulted at runtime — link validity comes from `expiry_at` (see above).
   keyboard; the component handles that per platform.
 - The money-safety line sits under the primary CTA on every creation surface.
   It is a defining product guarantee, not fine print.
-- Haptics are deliberate: ticks on slider steps, light on selection, medium on
+- Haptics are deliberate: light on keys and selection, medium on
   create, success on completion. Users can disable them in Profile.
 - Decorative loops (skeleton shimmer) respect the system Reduce Motion
   setting; interaction feedback does not.
-- The slider is an `adjustable` accessibility element with increment/decrement
-  actions, and the amount can always be typed directly.
 
 ## Not in this app
 

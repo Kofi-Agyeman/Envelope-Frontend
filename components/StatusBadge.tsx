@@ -6,10 +6,10 @@ import { radius, spacing } from '@/constants/layout';
 import { fontFamily } from '@/constants/typography';
 
 export const statusLabel: Record<StatusKey, string> = {
-  waiting: 'Waiting',
-  claimed: 'Claimed',
+  waiting: 'Active',
+  claimed: 'Pending Verification',
   processing: 'Processing',
-  completed: 'Completed',
+  completed: 'Claimed',
   expired: 'Expired',
   failed: 'Failed',
 };
@@ -18,7 +18,7 @@ export const statusDescription: Record<StatusKey, string> = {
   waiting: 'Waiting for recipient',
   claimed: 'Recipient identified',
   processing: 'Payment processing',
-  completed: 'Completed',
+  completed: 'Claimed and paid out',
   expired: 'Expired',
   failed: 'Could not be completed',
 };
@@ -43,7 +43,6 @@ export function StatusBadge({ status, label, style, size = 'md' }: Props) {
         style,
       ]}
     >
-      <View style={[styles.dot, { backgroundColor: palette.fg }]} />
       <Text style={[styles.text, size === 'sm' && styles.textSm, { color: palette.fg }]}>
         {label ?? statusLabel[status]}
       </Text>
@@ -53,25 +52,17 @@ export function StatusBadge({ status, label, style, size = 'md' }: Props) {
 
 const styles = StyleSheet.create({
   badge: {
-    flexDirection: 'row',
-    alignItems: 'center',
     alignSelf: 'flex-start',
-    gap: 6,
     paddingHorizontal: spacing.sm + 2,
-    paddingVertical: 5,
+    paddingVertical: 4,
     borderRadius: radius.pill,
   },
   badgeSm: {
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 3,
-  },
-  dot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
+    paddingHorizontal: spacing.sm - 1,
+    paddingVertical: 2,
   },
   text: {
-    fontFamily: fontFamily.semibold,
+    fontFamily: fontFamily.medium,
     fontSize: 12,
     lineHeight: 16,
   },

@@ -1,15 +1,13 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Icon } from '@/components/Icon';
-import { TelcoBadge } from '@/components/TelcoBadge';
 import { useCountUp } from '@/components/motion';
 import { radius, spacing } from '@/constants/layout';
 import { fontFamily, tabularNums, type } from '@/constants/typography';
 import type { Palette } from '@/constants/theme';
 import { useThemedStyles, useTheme } from '@/store/theme';
-import { formatMoney, maskPhone } from '@/utils/format';
+import { formatMoney } from '@/utils/format';
 import { haptics } from '@/utils/haptics';
-import type { WalletSummary } from '@/utils/wallet';
 import type { Balance } from '@/types';
 
 type Props = {
@@ -18,148 +16,85 @@ type Props = {
   loading?: boolean;
   hidden: boolean;
   onToggleHidden: () => void;
-  wallet: WalletSummary | null;
   openValue: number;
   openCount: number;
-  deliveredValue: number;
-  deliveredCount: number;
-  totalCount: number;
-  onWalletPress?: () => void;
+  onSend: () => void;
 };
 
 const MASK = 'GH₵ ••••';
 
 /**
- * The flat dark wallet card at the top of Home. It never shows a number the
- * backend did not provide: with no balance endpoint, the headline figure is
- * the money currently promised in open envelopes, which is real data.
+ * The flat brand card at the top of Home. It never shows a number the backend
+ * did not provide: with no balance endpoint, the headline figure is the money
+ * currently promised in open envelopes, which is real data.
  */
 export function BalanceCard({
   balance,
   loading = false,
   hidden,
   onToggleHidden,
-  wallet,
   openValue,
   openCount,
-  deliveredValue,
-  deliveredCount,
-  totalCount,
-  onWalletPress,
+  onSend,
 }: Props) {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
-  const hasBalance = !!balance;
-  const money = (value: number) => (hidden ? MASK : formatMoney(value));
-
-  const deliveredMeta = `${deliveredCount} ${deliveredCount === 1 ? 'envelope' : 'envelopes'}`;
-  const headlineLabel = hasBalance ? 'Available balance' : 'Awaiting claim';
-  const headlineValue = hasBalance ? balance.available : openValue;
-  // Figures roll up to their value when they first load or change.
-  const shownHeadline = useCountUp(headlineValue, 1000);
-  const shownOpen = useCountUp(openValue, 1000);
-  const shownDelivered = useCountUp(deliveredValue, 1000);
+  const label = balance ? 'Available balance' : 'Waiting to be claimed';
+  const value = balance ? balance.available : openValue;
+  // The figure rolls up to its value when it first loads or changes.
+  const shown = useCountUp(value, 1000);
+  const links = `${openCount} active ${openCount === 1 ? 'link' : 'links'}`;
+  const caption =
+    openCount === 0
+      ? 'No links are out right now'
+      : balance
+        ? `${hidden ? MASK : formatMoney(openValue)} waiting in ${links}`
+        : `${links} · still in your wallet`;
 
   return (
     <View style={styles.card}>
       <View style={styles.top}>
-        <Pressable
-          onPress={
-            onWalletPress
-              ? () => {
-                  haptics.light();
-                  onWalletPress();
-                }
-              : undefined
-          }
-          disabled={!onWalletPress}
-          accessibilityRole={onWalletPress ? 'button' : undefined}
-          accessibilityLabel={
-            wallet
-              ? `Paying from ${wallet.wallet}, ${maskPhone(wallet.phone ?? '')}`
-              : 'No wallet linked. Link a mobile money number.'
-          }
-          style={({ pressed }) => [styles.walletChip, pressed && { opacity: 0.7 }]}
-        >
-          {wallet ? (
-            <>
-              <TelcoBadge telco={wallet.telco} size="sm" />
-              <Text style={styles.walletName}>{wallet.wallet}</Text>
-              <Text style={styles.walletNumber}>{maskPhone(wallet.phone ?? '')}</Text>
-            </>
-          ) : (
-            <>
-              <View style={styles.noWalletIcon}>
-                <Icon name="plus" size={14} color={colors.onInk} strokeWidth={2.4} />
-              </View>
-              <Text style={styles.walletName}>Link a wallet</Text>
-            </>
-          )}
-          {onWalletPress ? (
-            <Icon name="chevronForward" size={14} color={colors.onInkMuted} strokeWidth={2.2} />
-          ) : null}
-        </Pressable>
-
+        <Text style={styles.label}>{label}</Text>
         <Pressable
           onPress={() => {
             haptics.light();
             onToggleHidden();
           }}
-          hitSlop={10}
+          hitSlop={12}
           accessibilityRole="button"
           accessibilityLabel={hidden ? 'Show amounts' : 'Hide amounts'}
-          style={({ pressed }) => [styles.eyeButton, pressed && { opacity: 0.7 }]}
+          style={({ pressed }) => pressed && styles.pressed}
         >
-          <Icon name={hidden ? 'eyeOff' : 'eye'} size={16} color={colors.onInkMuted} />
+          <Icon name={hidden ? 'eyeOff' : 'eye'} size={18} color={colors.onInkMuted} />
         </Pressable>
       </View>
 
-      <Text style={styles.label}>{headlineLabel}</Text>
-      {loading && !hasBalance && openValue === 0 ? (
+      {loading && !balance && openValue === 0 ? (
         <View style={styles.skeletonValue} />
       ) : (
         <Text
           style={styles.value}
           numberOfLines={1}
           adjustsFontSizeToFit
-          accessibilityLabel={hidden ? `${headlineLabel} hidden` : money(headlineValue)}
+          accessibilityLabel={hidden ? `${label} hidden` : formatMoney(value)}
         >
-          {money(shownHeadline)}
+          {hidden ? MASK : formatMoney(shown)}
         </Text>
       )}
-      {!hasBalance ? (
-        <Text style={styles.caption}>
-          {openCount === 0
-            ? 'No envelopes waiting to be claimed'
-            : `Across ${openCount} open ${openCount === 1 ? 'envelope' : 'envelopes'} · still in your wallet`}
-        </Text>
-      ) : null}
+      <Text style={styles.caption}>{caption}</Text>
 
-      <View style={styles.footer}>
-        {hasBalance ? (
-          <Stat label="Awaiting claim" value={money(shownOpen)} meta={`${openCount} open`} />
-        ) : (
-          <Stat label="Delivered" value={money(shownDelivered)} meta={deliveredMeta} />
-        )}
-        <View style={styles.footerDivider} />
-        {hasBalance ? (
-          <Stat label="Delivered" value={money(shownDelivered)} meta={deliveredMeta} />
-        ) : (
-          <Stat label="Envelopes sent" value={String(totalCount)} meta="all time" />
-        )}
-      </View>
-    </View>
-  );
-}
-
-function Stat({ label, value, meta }: { label: string; value: string; meta: string }) {
-  const styles = useThemedStyles(createStyles);
-  return (
-    <View style={styles.stat} accessible accessibilityLabel={`${label}, ${value}, ${meta}`}>
-      <Text style={styles.statLabel}>{label}</Text>
-      <Text style={styles.statValue} numberOfLines={1} adjustsFontSizeToFit>
-        {value}
-      </Text>
+      <Pressable
+        onPress={() => {
+          haptics.medium();
+          onSend();
+        }}
+        accessibilityRole="button"
+        accessibilityLabel="Send an envelope"
+        style={({ pressed }) => [styles.send, pressed && styles.sendPressed]}
+      >
+        <Icon name="link" size={17} color={colors.ink} strokeWidth={2.1} />
+        <Text style={styles.sendText}>Send an envelope</Text>
+      </Pressable>
     </View>
   );
 }
@@ -170,52 +105,14 @@ const createStyles = (colors: Palette) =>
       borderRadius: radius.xxl,
       padding: spacing.xl,
       backgroundColor: colors.ink,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.inkLine,
-      overflow: 'hidden',
     },
     top: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      marginBottom: spacing.xl,
     },
-    walletChip: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.sm,
-      paddingLeft: 4,
-      paddingRight: spacing.sm,
-      paddingVertical: 4,
-      borderRadius: radius.pill,
-      backgroundColor: 'rgba(255,255,255,0.07)',
-      flexShrink: 1,
-    },
-    noWalletIcon: {
-      width: 26,
-      height: 26,
-      borderRadius: 7,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: 'rgba(255,255,255,0.12)',
-    },
-    walletName: {
-      ...type.caption,
-      fontFamily: fontFamily.semibold,
-      color: colors.onInk,
-    },
-    walletNumber: {
-      ...type.caption,
-      color: colors.onInkMuted,
-      letterSpacing: 0.4,
-    },
-    eyeButton: {
-      width: 34,
-      height: 34,
-      borderRadius: 17,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: 'rgba(255,255,255,0.07)',
+    pressed: {
+      opacity: 0.6,
     },
     label: {
       ...type.balanceLabel,
@@ -225,47 +122,39 @@ const createStyles = (colors: Palette) =>
       ...type.balanceValue,
       ...tabularNums,
       color: colors.onInk,
-      marginTop: 2,
+      marginTop: spacing.xs,
     },
     caption: {
       ...type.meta,
       color: colors.onInkMuted,
-      marginTop: spacing.xs,
+      marginTop: 2,
     },
     skeletonValue: {
-      height: 34,
-      width: '55%',
+      height: 28,
+      width: '50%',
       borderRadius: radius.sm,
-      marginVertical: 3,
-      backgroundColor: 'rgba(255,255,255,0.1)',
+      marginTop: spacing.xs + 3,
+      marginBottom: 3,
+      backgroundColor: colors.inkControl,
     },
-    footer: {
+    send: {
+      height: 46,
+      marginTop: spacing.xl,
+      borderRadius: radius.pill,
       flexDirection: 'row',
       alignItems: 'center',
-      marginTop: spacing.xl,
-      paddingTop: spacing.lg,
-      borderTopWidth: 1,
-      borderTopColor: colors.inkLine,
+      justifyContent: 'center',
+      gap: spacing.sm,
+      backgroundColor: colors.onInk,
     },
-    footerDivider: {
-      width: 1,
-      alignSelf: 'stretch',
-      backgroundColor: colors.inkLine,
-      marginHorizontal: spacing.lg,
+    sendPressed: {
+      backgroundColor: '#ECEBFC',
     },
-    stat: {
-      flex: 1,
-      gap: 2,
-    },
-    statLabel: {
-      ...type.meta,
-      color: colors.onInkMuted,
-    },
-    statValue: {
-      ...type.cardTitle,
-      ...tabularNums,
-      fontFamily: fontFamily.bold,
-      color: colors.onInk,
+    sendText: {
+      ...type.button,
+      fontSize: 14,
+      fontFamily: fontFamily.semibold,
+      color: colors.ink,
     },
   });
 
